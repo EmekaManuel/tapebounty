@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatUnits, type Address } from 'viem'
 import { config } from '../config'
 import { tokenInfo } from '../lib/board'
+import { publicClient } from '../lib/wallet'
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
@@ -31,10 +32,29 @@ export function Amount({ value, token }: { value: bigint; token: Address }) {
   )
 }
 
+/** Chain clock: deadlines are compared against block timestamps, so track the offset from the local clock. */
+let chainOffset = 0
+let offsetFetchedAt = 0
+async function syncChainClock() {
+  if (Date.now() - offsetFetchedAt < 30_000) return
+  offsetFetchedAt = Date.now()
+  try {
+    const b = await publicClient.getBlock()
+    chainOffset = Number(b.timestamp) - Math.floor(Date.now() / 1000)
+  } catch {
+    offsetFetchedAt = 0
+  }
+}
+const chainNow = () => Math.floor(Date.now() / 1000) + chainOffset
+
 export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
+  const [now, setNow] = useState(chainNow)
   useEffect(() => {
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), intervalMs)
+    syncChainClock().then(() => setNow(chainNow()))
+    const t = setInterval(() => {
+      syncChainClock()
+      setNow(chainNow())
+    }, intervalMs)
     return () => clearInterval(t)
   }, [intervalMs])
   return now

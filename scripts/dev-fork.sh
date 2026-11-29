@@ -19,6 +19,10 @@ trap 'kill $ANVIL' EXIT
 until cast block-number --rpc-url $RPC >/dev/null 2>&1; do sleep 0.5; done
 echo "anvil up (pid $ANVIL)"
 
+# The public anvil test accounts carry EIP-7702 delegations on X Layer mainnet (sweeper bots). Clear them on the
+# fork so they behave as plain EOAs (otherwise ERC-1155 NAND mints to them revert with ERC1155InvalidReceiver).
+for a in "${ACCOUNTS[@]}"; do cast rpc anvil_setCode "$a" 0x --rpc-url $RPC >/dev/null; done
+
 cast rpc anvil_impersonateAccount $BEM_HOLDER --rpc-url $RPC >/dev/null
 cast rpc anvil_setBalance $BEM_HOLDER 0x56BC75E2D63100000 --rpc-url $RPC >/dev/null
 for a in "${ACCOUNTS[@]}"; do
