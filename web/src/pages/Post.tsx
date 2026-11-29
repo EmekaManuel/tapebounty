@@ -1,298 +1,526 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { parseEventLogs, parseUnits, type Address } from 'viem'
+import { formatEther, parseEventLogs, parseUnits, type Address } from 'viem'
+import { ArrowLeft, ArrowRight, Braces, KeyRound, Percent, Plus, Sparkles, Table2, Trash2, Type, Vote } from 'lucide-react'
 import { bountyBoardAbi } from '../abi/BountyBoard'
 import { erc20Abi } from '../abi/tapeout'
 import { config, ZERO } from '../config'
+import { Button, Callout, Card, Choice, Disclosure, Field, Segmented, Stepper, Term } from '../design'
 import { encodeMeta } from '../lib/board'
-import { compileExpressions } from '../lib/netlist'
-import { MAX_TABLE_BYTES, rowBytes, tableFromFunction, tableFromNetlist, tableHex } from '../lib/table'
-import { errorMessage, send } from '../lib/tx'
+import { compileExpressions, toIdentifier } from '../lib/netlist'
+import { MAX_TABLE_BYTES, rowBytes, rowValue, tableFromFunction, tableFromNetlist, tableFromRows, tableHex } from '../lib/table'
+import { send } from '../lib/tx'
+import { useTxFlow } from '../lib/txflow'
 import { publicClient, useWallet } from '../lib/wallet'
-import { TruthTable } from '../components/TruthTable'
-import { Notice } from '../components/ui'
+import { AnswerTable } from '../components/AnswerTable'
 
-type SpecKind = 'js' | 'expr'
+type Method = 'table' | 'rule' | 'code'
 
-const EXAMPLES: { name: string; nIn: number; nOut: number; kind: SpecKind; src: string; title: string; desc: string; inputs: string; outputs: string }[] = [
+type Template = {
+  id: string
+  icon: typeof KeyRound
+  name: string
+  blurb: string
+  title: string
+  description: string
+  inputs: string[]
+  outputs: string[]
+  method: Method
+  source: string
+}
+
+const TEMPLATES: Template[] = [
   {
-    name: 'Fee tier',
-    title: 'Fee-tier rule for a DEX',
-    desc: 'Inputs: 4-bit volume bucket (i0..i3), holder flag (i4), referral flag (i5). Output a 2-bit tier: 3 if volume >= 12 and holder, 2 if volume >= 8 or (holder and referral), 1 if volume >= 4, else 0.',
-    nIn: 6,
-    nOut: 2,
-    kind: 'js',
-    src: `const vol = x & 15, holder = bits[4], ref = bits[5];
-if (vol >= 12 && holder) return 3;
-if (vol >= 8 || (holder && ref)) return 2;
-if (vol >= 4) return 1;
-return 0;`,
-    inputs: 'i0..i3 volume bucket, i4 holder, i5 referral',
-    outputs: '2-bit tier',
+    id: 'access',
+    icon: KeyRound,
+    name: 'Access rule',
+    blurb: 'Who gets in?',
+    title: 'Members-only access rule',
+    description: 'Allow someone in if they are a member and have either paid or been invited.',
+    inputs: ['Member', 'Paid', 'Invited'],
+    outputs: ['Allow'],
+    method: 'rule',
+    source: 'allow = member and (paid or invited)',
   },
   {
+    id: 'vote',
+    icon: Vote,
     name: 'Majority vote',
-    title: '5-voter majority',
-    desc: 'Output 1 when at least 3 of the 5 inputs are 1.',
-    nIn: 5,
-    nOut: 1,
-    kind: 'js',
-    src: 'bits.reduce((a, b) => a + b, 0) >= 3',
-    inputs: 'five votes',
-    outputs: 'majority',
+    blurb: 'Does a proposal pass?',
+    title: '5-member majority vote',
+    description: 'A proposal passes when at least 3 of the 5 voters say yes.',
+    inputs: ['Voter 1', 'Voter 2', 'Voter 3', 'Voter 4', 'Voter 5'],
+    outputs: ['Passes'],
+    method: 'code',
+    source: 'voter_1 + voter_2 + voter_3 + voter_4 + voter_5 >= 3',
   },
   {
-    name: '4-bit adder',
-    title: '4-bit adder with carry out',
-    desc: 'a = i0..i3, b = i4..i7. Output a + b as 5 bits.',
-    nIn: 8,
-    nOut: 5,
-    kind: 'js',
-    src: '(x & 15) + (x >> 4)',
-    inputs: 'a = i0..i3, b = i4..i7',
-    outputs: 'sum o0..o4',
+    id: 'discount',
+    icon: Percent,
+    name: 'Discount tiers',
+    blurb: 'Several answers at once',
+    title: 'Checkout discount rule',
+    description: 'Give a discount to token holders or referred customers. Give VIP status to holders placing a big order.',
+    inputs: ['Holder', 'Referred', 'Big order'],
+    outputs: ['Discount', 'VIP'],
+    method: 'rule',
+    source: 'discount = holder or referred\nvip = holder and big_order',
   },
   {
-    name: 'Parity (expr)',
-    title: '8-bit parity',
-    desc: 'Output the XOR of all 8 inputs.',
-    nIn: 8,
-    nOut: 1,
-    kind: 'expr',
-    src: 'out = i0 ^ i1 ^ i2 ^ i3 ^ i4 ^ i5 ^ i6 ^ i7',
-    inputs: 'i0..i7',
-    outputs: 'parity',
+    id: 'blank',
+    icon: Sparkles,
+    name: 'Start from scratch',
+    blurb: 'Your own rule',
+    title: '',
+    description: '',
+    inputs: ['Input 1', 'Input 2'],
+    outputs: ['Answer'],
+    method: 'table',
+    source: '',
   },
 ]
 
+const STEPS = ['Describe', 'Inputs', 'Answers', 'Reward', 'Review']
+const DURATIONS = [
+  { value: 24, label: '1 day' },
+  { value: 72, label: '3 days' },
+  { value: 168, label: '1 week' },
+  { value: 336, label: '2 weeks' },
+]
+
+function NameList({ values, set, max, kind }: { values: string[]; set: (v: string[]) => void; max: number; kind: 'input' | 'answer' }) {
+  return (
+  <div className="stack gap-2">
+    {values.map((v, i) => (
+      <div className="name-row" key={i}>
+        <span className="name-row__index">{i + 1}</span>
+        <input
+          className="ds-input"
+          value={v}
+          aria-label={`${kind} ${i + 1} name`}
+          placeholder={kind === 'input' ? 'e.g. Is a member' : 'e.g. Allow'}
+          onChange={(e) => set(values.map((x, j) => (j === i ? e.target.value : x)))}
+        />
+        <Button variant="ghost" size="sm" aria-label={`Remove ${kind} ${i + 1}`} disabled={values.length <= 1} onClick={() => set(values.filter((_, j) => j !== i))}>
+          <Trash2 size={15} />
+        </Button>
+      </div>
+    ))}
+    {values.length < max && (
+      <div>
+        <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => set([...values, kind === 'input' ? `Input ${values.length + 1}` : `Answer ${values.length + 1}`])}>
+          Add {kind}
+        </Button>
+      </div>
+    )}
+  </div>
+  )
+}
+
 export function Post() {
   const { wallet, account, connect } = useWallet()
+  const tx = useTxFlow()
   const nav = useNavigate()
 
-  const [title, setTitle] = useState(EXAMPLES[0].title)
-  const [description, setDescription] = useState(EXAMPLES[0].desc)
-  const [inputs, setInputs] = useState(EXAMPLES[0].inputs)
-  const [outputs, setOutputs] = useState(EXAMPLES[0].outputs)
-  const [nIn, setNIn] = useState(EXAMPLES[0].nIn)
-  const [nOut, setNOut] = useState(EXAMPLES[0].nOut)
-  const [kind, setKind] = useState<SpecKind>(EXAMPLES[0].kind)
-  const [src, setSrc] = useState(EXAMPLES[0].src)
+  const [step, setStep] = useState(0)
+  const [template, setTemplate] = useState<string>()
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [inputs, setInputs] = useState<string[]>(['Input 1', 'Input 2'])
+  const [outputs, setOutputs] = useState<string[]>(['Answer'])
+  const [method, setMethod] = useState<Method>('table')
+  const [source, setSource] = useState('')
+  const [rows, setRows] = useState<bigint[]>(() => Array(4).fill(0n))
 
   const [token, setToken] = useState<Address>(config.tokens[0].address)
   const [reward, setReward] = useState('0.05')
   const [win, setWin] = useState<0 | 1>(0)
-  const [hours, setHours] = useState(48)
+  const [hours, setHours] = useState(72)
   const [revealMin, setRevealMin] = useState(60)
   const [maxGates, setMaxGates] = useState(0)
+  const [postingFee, setPostingFee] = useState<bigint>()
+  const [showErrors, setShowErrors] = useState(false)
 
-  const [busy, setBusy] = useState<string>()
-  const [err, setErr] = useState<string>()
+  useEffect(() => {
+    publicClient.readContract({ address: config.board, abi: bountyBoardAbi, functionName: 'postingFee' }).then(setPostingFee).catch(() => {})
+  }, [])
+
+  const nIn = inputs.length
+  const nOut = outputs.length
+  const inIds = useMemo(() => inputs.map((l, i) => toIdentifier(l, `i${i}`)), [inputs])
+  const outIds = useMemo(() => outputs.map((l, k) => toIdentifier(l, `out${k}`)), [outputs])
+
+  // Keep the Yes/No grid sized to the inputs.
+  useEffect(() => {
+    setRows((r) => (r.length === 1 << nIn ? r : Array(1 << nIn).fill(0n)))
+  }, [nIn])
 
   const spec = useMemo(() => {
     try {
-      if (nIn < 1 || nIn > 12 || nOut < 1 || nOut > 64) throw new Error('Inputs must be 1–12 and outputs 1–64')
-      if ((1 << nIn) * rowBytes(nOut) > MAX_TABLE_BYTES) throw new Error('Table too large for on-chain storage')
-      const table = kind === 'js' ? tableFromFunction(src, nIn, nOut) : tableFromNetlist(compileExpressions(src, nIn, nOut), nIn, nOut)
-      return { table }
+      if ((1 << nIn) * rowBytes(nOut) > MAX_TABLE_BYTES) throw new Error('This many inputs and answers is too large to store on chain.')
+      if (method === 'table') return { table: tableFromRows(rows.length === 1 << nIn ? rows : Array(1 << nIn).fill(0n), nOut) }
+      if (!source.trim()) return { error: method === 'rule' ? 'Write a rule for each answer.' : 'Write the code that computes the answer.' }
+      if (method === 'rule') return { table: tableFromNetlist(compileExpressions(source, nIn, nOut, { inputs: inIds, outputs: outIds }), nIn, nOut) }
+      return { table: tableFromFunction(source, nIn, nOut, inIds) }
     } catch (e) {
       return { error: (e as Error).message }
     }
-  }, [src, nIn, nOut, kind])
+  }, [method, rows, source, nIn, nOut, inIds, outIds])
 
   const tokenMeta = config.tokens.find((t) => t.address === token)!
-
-  const load = (i: number) => {
-    const e = EXAMPLES[i]
-    setTitle(e.title)
-    setDescription(e.desc)
-    setNIn(e.nIn)
-    setNOut(e.nOut)
-    setKind(e.kind)
-    setSrc(e.src)
-    setInputs(e.inputs)
-    setOutputs(e.outputs)
+  let rewardWei: bigint | undefined
+  try {
+    rewardWei = parseUnits(reward || '0', tokenMeta.decimals)
+  } catch {
+    rewardWei = undefined
   }
+
+  // ------------------------------------------------------------------ validation per step
+  const problems: string[][] = [
+    [!title.trim() && 'Give your bounty a short name.', !description.trim() && 'Describe what the rule should do.'].filter(Boolean) as string[],
+    [
+      inputs.some((l) => !l.trim()) && 'Every input needs a name.',
+      outputs.some((l) => !l.trim()) && 'Every answer needs a name.',
+      new Set(inIds).size !== inIds.length && 'Two inputs have the same name.',
+      new Set(outIds).size !== outIds.length && 'Two answers have the same name.',
+      inIds.some((n) => outIds.includes(n)) && 'An input and an answer share a name.',
+    ].filter(Boolean) as string[],
+    [spec.error].filter(Boolean) as string[],
+    [!rewardWei || rewardWei <= 0n ? 'Enter a reward greater than zero.' : ''].filter(Boolean),
+    [],
+  ]
+
+  const next = () => {
+    if (problems[step].length) return setShowErrors(true)
+    setShowErrors(false)
+    setStep(step + 1)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const back = () => {
+    setShowErrors(false)
+    setStep(step - 1)
+  }
+
+  const applyTemplate = (t: Template) => {
+    setTemplate(t.id)
+    setTitle(t.title)
+    setDescription(t.description)
+    setInputs(t.inputs)
+    setOutputs(t.outputs)
+    setMethod(t.method)
+    setSource(t.source)
+    setRows(Array(1 << t.inputs.length).fill(0n))
+  }
+
+  const switchMethod = (m: Method) => {
+    // Carry the current answers into the grid so nothing is lost.
+    if (m === 'table' && spec.table) setRows(Array.from({ length: 1 << nIn }, (_, x) => rowValue(spec.table!, x, nOut)))
+    if (m === 'rule' && !source.trim()) setSource(outIds.map((o) => `${o} = ${inIds[0]} and ${inIds[1] ?? inIds[0]}`).join('\n'))
+    setMethod(m)
+  }
+
+  const toggle = (x: number, k: number) => setRows((r) => r.map((v, i) => (i === x ? v ^ (1n << BigInt(k)) : v)))
 
   async function submit() {
-    setErr(undefined)
-    try {
-      if (!wallet || !account) return connect()
-      if (!spec.table) throw new Error(spec.error)
-      const amount = parseUnits(reward, tokenMeta.decimals)
-      if (amount <= 0n) throw new Error('Reward must be positive')
-
-      const postingFee = await publicClient.readContract({ address: config.board, abi: bountyBoardAbi, functionName: 'postingFee' })
-      const deadline = BigInt(Math.floor(Date.now() / 1000) + hours * 3600)
-
-      if (token !== ZERO) {
-        const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'allowance', args: [account, config.board] })
-        if (allowance < amount) {
-          setBusy(`Approving ${tokenMeta.symbol}…`)
-          await send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [config.board, amount] })
-        }
-      }
-
-      setBusy('Posting bounty and escrowing reward…')
-      const receipt = await send(wallet, {
-        address: config.board,
-        abi: bountyBoardAbi,
-        functionName: 'createBounty',
-        args: [
-          {
-            token,
-            reward: amount,
-            nIn,
-            nOut,
-            win,
-            maxGates,
-            revealWindow: revealMin * 60,
-            deadline,
-            metadataURI: encodeMeta({ title, description, spec: { kind: kind === 'js' ? 'js' : 'grid', source: src }, inputs, outputs }),
-          },
-          tableHex(spec.table),
-        ],
-        value: token === ZERO ? amount + postingFee : postingFee,
-      })
-      const [ev] = parseEventLogs({ abi: bountyBoardAbi, eventName: 'BountyCreated', logs: receipt.logs })
-      nav(`/bounty/${ev.args.bountyId}`)
-    } catch (e) {
-      setErr(errorMessage(e))
-    } finally {
-      setBusy(undefined)
+    if (!wallet || !account) return connect()
+    if (!spec.table || !rewardWei) return
+    const fee = postingFee ?? 0n
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + hours * 3600)
+    let bountyId: bigint | undefined
+    const tasks = []
+    if (token !== ZERO) {
+      const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'allowance', args: [account, config.board] })
+      if (allowance < rewardWei)
+        tasks.push({ label: `Allow TapeBounty to hold ${reward} ${tokenMeta.symbol}`, run: (s: never) => send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [config.board, rewardWei] }, s) })
     }
+    tasks.push({
+      label: 'Post the bounty and lock the reward',
+      run: async (s: Parameters<typeof send>[2]) => {
+        const r = await send(
+          wallet,
+          {
+            address: config.board,
+            abi: bountyBoardAbi,
+            functionName: 'createBounty',
+            args: [
+              {
+                token,
+                reward: rewardWei,
+                nIn,
+                nOut,
+                win,
+                maxGates,
+                revealWindow: revealMin * 60,
+                deadline,
+                metadataURI: encodeMeta({
+                  title: title.trim(),
+                  description: description.trim(),
+                  inputLabels: inputs.map((l) => l.trim()),
+                  outputLabels: outputs.map((l) => l.trim()),
+                  spec: { kind: method === 'code' ? 'js' : method, source: method === 'table' ? '' : source },
+                }),
+              },
+              tableHex(spec.table!),
+            ],
+            value: token === ZERO ? rewardWei + fee : fee,
+          },
+          s,
+        )
+        bountyId = parseEventLogs({ abi: bountyBoardAbi, eventName: 'BountyCreated', logs: r.logs })[0].args.bountyId
+      },
+    })
+    const ok = await tx.run('Posting your bounty', tasks as never, {
+      title: 'Your bounty is live',
+      body: 'Solvers can now see it and start submitting answers. You’ll find it on the Bounties page.',
+    })
+    if (ok && bountyId !== undefined) nav(`/bounty/${bountyId}`)
   }
 
+  // ------------------------------------------------------------------ render helpers
+
+  const errors = showErrors && problems[step].length > 0 && (
+    <Callout tone="danger" title="Before you continue">
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {problems[step].map((p) => <li key={p}>{p}</li>)}
+      </ul>
+    </Callout>
+  )
+
+  const fmtFee = postingFee !== undefined ? `${formatEther(postingFee)} OKB` : '…'
+
   return (
-    <div className="page">
-      <h1>Post a bounty</h1>
-      <p className="dim">
-        Describe what the circuit must do. It's turned into a truth table, stored on chain, and every row is checked against
-        submissions with TapeOut <code>eval()</code>.
-      </p>
+    <div className="container">
+      <header className="ds-page-header">
+        <span className="t-label">Post a bounty</span>
+        <h1 className="t-h1">Describe the rule you need</h1>
+        <p className="t-lead">Five short steps. Nothing is sent until the review screen.</p>
+      </header>
 
-      <div className="examples">
-        <span className="dim">Start from:</span>
-        {EXAMPLES.map((e, i) => (
-          <button key={e.name} className="btn-ghost" onClick={() => load(i)}>
-            {e.name}
-          </button>
-        ))}
-      </div>
+      <div className="stack gap-8">
+        <Stepper steps={STEPS} current={step} />
 
-      <div className="two-col">
-        <div className="panel">
-          <h3>1 · Specification</h3>
-          <label>
-            Title
-            <input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label>
-            Description
-            <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
-          </label>
-          <div className="row">
-            <label>
-              Inputs (bits)
-              <input type="number" min={1} max={12} value={nIn} onChange={(e) => setNIn(Number(e.target.value))} />
-            </label>
-            <label>
-              Outputs (bits)
-              <input type="number" min={1} max={64} value={nOut} onChange={(e) => setNOut(Number(e.target.value))} />
-            </label>
-          </div>
-          <div className="row">
-            <label>
-              Input meaning
-              <input value={inputs} onChange={(e) => setInputs(e.target.value)} />
-            </label>
-            <label>
-              Output meaning
-              <input value={outputs} onChange={(e) => setOutputs(e.target.value)} />
-            </label>
-          </div>
-          <div className="tabs">
-            <button className={kind === 'js' ? 'tab tab-on' : 'tab'} onClick={() => setKind('js')}>
-              JS function
-            </button>
-            <button className={kind === 'expr' ? 'tab tab-on' : 'tab'} onClick={() => setKind('expr')}>
-              Boolean expression
-            </button>
-          </div>
-          <p className="hint">
-            {kind === 'js' ? (
+        <div className="wizard">
+          <div className="stack gap-6">
+            {/* ---------------- Step 0: Describe ---------------- */}
+            {step === 0 && (
               <>
-                Gets <code>x</code> (the input value) and <code>bits</code> (bits[0] = i0). Return a number, a boolean or a bit
-                array. It runs only in your browser.
-              </>
-            ) : (
-              <>
-                Write <code>out = …</code> (or <code>out0</code>, <code>out1</code>…) using <code>i0…</code>, <code>~ & ^ |</code> and
-                parentheses.
+                <div className="stack gap-3">
+                  <h2 className="t-h4">Start from an example, or from scratch</h2>
+                  <div className="template-grid" role="radiogroup" aria-label="Templates">
+                    {TEMPLATES.map((t) => (
+                      <Choice key={t.id} checked={template === t.id} onSelect={() => applyTemplate(t)} icon={<t.icon size={20} />} title={t.name} description={t.blurb} />
+                    ))}
+                  </div>
+                </div>
+                <Field label="Name" hint="A short title solvers will see." htmlFor="title">
+                  <input id="title" className="ds-input" value={title} placeholder="e.g. Members-only access rule" onChange={(e) => setTitle(e.target.value)} aria-invalid={showErrors && !title.trim()} />
+                </Field>
+                <Field label="What should it do?" hint="Explain it in plain words, as you would to a colleague." htmlFor="desc">
+                  <textarea id="desc" className="ds-textarea" rows={4} value={description} placeholder="e.g. Allow someone in if they are a member and have either paid or been invited." onChange={(e) => setDescription(e.target.value)} aria-invalid={showErrors && !description.trim()} />
+                </Field>
               </>
             )}
-          </p>
-          <textarea className="code" rows={7} value={src} onChange={(e) => setSrc(e.target.value)} spellCheck={false} />
-          {spec.error && <Notice tone="bad">{spec.error}</Notice>}
-        </div>
 
-        <div className="panel">
-          <h3>Truth table preview</h3>
-          {spec.table ? (
-            <TruthTable table={spec.table} nIn={nIn} nOut={nOut} inputs={inputs} outputs={outputs} />
-          ) : (
-            <p className="dim">Fix the specification to see the table.</p>
-          )}
-        </div>
-      </div>
+            {/* ---------------- Step 1: Inputs ---------------- */}
+            {step === 1 && (
+              <>
+                <div className="stack gap-2">
+                  <h2 className="t-h4">What does the rule look at?</h2>
+                  <p className="t-muted t-small">
+                    List the yes/no questions your rule depends on, like “Is a member” or “Has paid”. Up to 12.
+                  </p>
+                </div>
+                <NameList values={inputs} set={setInputs} max={12} kind="input" />
+                <div className="ds-divider" />
+                <div className="stack gap-2">
+                  <h2 className="t-h4">What should it answer?</h2>
+                  <p className="t-muted t-small">Usually one yes/no answer, like “Allow”. You can add more if the rule gives several answers at once.</p>
+                </div>
+                <NameList values={outputs} set={setOutputs} max={8} kind="answer" />
+                <Callout tone="info">
+                  {nIn} yes/no input{nIn === 1 ? '' : 's'} means <strong>{(1 << nIn).toLocaleString()} possible cases</strong>. Every one will be checked.
+                </Callout>
+              </>
+            )}
 
-      <div className="panel">
-        <h3>2 · Reward and rules</h3>
-        <div className="row">
-          <label>
-            Reward
-            <div className="input-group">
-              <input value={reward} onChange={(e) => setReward(e.target.value)} />
-              <select value={token} onChange={(e) => setToken(e.target.value as Address)}>
-                {config.tokens.map((t) => (
-                  <option key={t.address} value={t.address}>
-                    {t.symbol}
-                  </option>
-                ))}
-              </select>
+            {/* ---------------- Step 2: Answers ---------------- */}
+            {step === 2 && (
+              <>
+                <div className="stack gap-3">
+                  <h2 className="t-h4">What should the answer be in each case?</h2>
+                  <Segmented<Method>
+                    label="How to define answers"
+                    value={method}
+                    onChange={switchMethod}
+                    options={[
+                      { value: 'table', label: 'Fill in a table', icon: <Table2 size={15} /> },
+                      { value: 'rule', label: 'Write a rule', icon: <Type size={15} /> },
+                      { value: 'code', label: 'Code', icon: <Braces size={15} /> },
+                    ]}
+                  />
+                </div>
+
+                {method === 'table' &&
+                  (nIn > 6 ? (
+                    <Callout tone="warning" title="Too many cases to fill in by hand">
+                      With {nIn} inputs there are {(1 << nIn).toLocaleString()} cases. Use “Write a rule” instead.
+                    </Callout>
+                  ) : (
+                    <>
+                      <p className="t-small t-muted">Click an answer to switch it between Yes and No.</p>
+                      <Card padded={false}>
+                        <div style={{ padding: 'var(--space-4)' }}>
+                          <AnswerTable table={spec.table ?? tableFromRows(rows, nOut)} nIn={nIn} nOut={nOut} inputLabels={inputs} outputLabels={outputs} onToggle={toggle} pageSize={nIn <= 4 ? 16 : 32} />
+                        </div>
+                      </Card>
+                    </>
+                  ))}
+
+                {method !== 'table' && (
+                  <>
+                    <div className="stack gap-2">
+                      <p className="t-small t-muted">
+                        {method === 'rule' ? (
+                          <>
+                            Write one line per answer using <strong>and</strong>, <strong>or</strong>, <strong>not</strong> and parentheses. For example{' '}
+                            <code>{outIds[0]} = {inIds[0]} and not {inIds[1] ?? inIds[0]}</code>.
+                          </>
+                        ) : (
+                          <>A JavaScript expression or function body. Inputs are 0 or 1. Return true/false, a number, or a list of answers.</>
+                        )}
+                      </p>
+                      <div className="var-chips">
+                        <span className="t-caption">Inputs:</span>
+                        {inIds.map((n) => <code key={n} className="chip">{n}</code>)}
+                        <span className="t-caption" style={{ marginLeft: 8 }}>Answers:</span>
+                        {outIds.map((n) => <code key={n} className="chip chip--accent">{n}</code>)}
+                      </div>
+                    </div>
+                    <textarea className="ds-textarea ds-textarea--code" rows={Math.max(4, nOut + 2)} value={source} onChange={(e) => setSource(e.target.value)} spellCheck={false} aria-label="Rule" aria-invalid={!!spec.error} />
+                    {spec.error ? (
+                      <Callout tone="danger">{spec.error}</Callout>
+                    ) : (
+                      <Card padded={false}>
+                        <div style={{ padding: 'var(--space-4)' }} className="stack gap-3">
+                          <span className="t-label">Preview of the answer table</span>
+                          <AnswerTable table={spec.table!} nIn={nIn} nOut={nOut} inputLabels={inputs} outputLabels={outputs} />
+                        </div>
+                      </Card>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {/* ---------------- Step 3: Reward ---------------- */}
+            {step === 3 && (
+              <>
+                <Field label="Reward" hint={<>Locked in <Term k="escrow">escrow</Term> until someone wins, or refunded if nobody does.</>} htmlFor="reward">
+                  <div className="ds-input-group">
+                    <input id="reward" className="ds-input" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-invalid={showErrors && (!rewardWei || rewardWei <= 0n)} />
+                    <select className="ds-select" value={token} onChange={(e) => setToken(e.target.value as Address)} aria-label="Token">
+                      {config.tokens.map((t) => <option key={t.address} value={t.address}>{t.symbol}</option>)}
+                    </select>
+                  </div>
+                </Field>
+
+                <div className="stack gap-3">
+                  <span className="ds-field__label">Who wins?</span>
+                  <div className="stack gap-2" role="radiogroup" aria-label="Who wins">
+                    <Choice checked={win === 0} onSelect={() => setWin(0)} title="The first working answer" description="Fastest. Pays out as soon as a circuit passes every case. Best when you just need it built." />
+                    <Choice checked={win === 1} onSelect={() => setWin(1)} title="The smallest working answer" description="Answers stay sealed until the deadline, then the circuit with the fewest gates wins. Best when size or cost matters." />
+                  </div>
+                </div>
+
+                <div className="stack gap-3">
+                  <span className="ds-field__label">How long should it stay open?</span>
+                  <Segmented<number> label="Duration" value={hours} onChange={setHours} options={DURATIONS} />
+                </div>
+
+                <Disclosure summary="Advanced settings">
+                  <div className="grid-2" style={{ gap: 'var(--space-4)' }}>
+                    <Field label="Reveal window (minutes)" hint="Time solvers get to reveal and get checked.">
+                      <input className="ds-input" type="number" min={5} max={10080} value={revealMin} onChange={(e) => setRevealMin(Number(e.target.value))} />
+                    </Field>
+                    <Field label="Maximum gates" hint="0 means no limit." optional>
+                      <input className="ds-input" type="number" min={0} value={maxGates} onChange={(e) => setMaxGates(Number(e.target.value))} />
+                    </Field>
+                  </div>
+                </Disclosure>
+              </>
+            )}
+
+            {/* ---------------- Step 4: Review ---------------- */}
+            {step === 4 && (
+              <>
+                <h2 className="t-h4">Check everything, then post</h2>
+                <Card>
+                  <dl className="review-list">
+                    <dt>Name</dt><dd>{title}</dd>
+                    <dt>Description</dt><dd style={{ fontWeight: 400 }}>{description}</dd>
+                    <dt>Inputs</dt><dd>{inputs.join(', ')}</dd>
+                    <dt>Answers</dt><dd>{outputs.join(', ')}</dd>
+                    <dt>Cases checked</dt><dd>{(1 << nIn).toLocaleString()}</dd>
+                    <dt>Winner</dt><dd>{win === 0 ? 'First working answer' : 'Smallest working answer'}</dd>
+                    <dt>Open for</dt><dd>{DURATIONS.find((d) => d.value === hours)?.label ?? `${hours} hours`}</dd>
+                  </dl>
+                </Card>
+                <Card variant="sunken">
+                  <dl className="review-list">
+                    <dt>Reward (locked now)</dt><dd>{reward} {tokenMeta.symbol}</dd>
+                    <dt>Posting fee</dt><dd>{fmtFee}</dd>
+                    <dt>Platform fee</dt><dd style={{ fontWeight: 400 }}>5% of the reward, only if someone wins</dd>
+                    <dt>If nobody wins</dt><dd style={{ fontWeight: 400 }}>Your reward is refunded in full</dd>
+                  </dl>
+                </Card>
+                {!account && <Callout tone="info">You’ll be asked to connect a wallet when you post.</Callout>}
+              </>
+            )}
+
+            {errors}
+
+            <div className="wizard__nav">
+              {step > 0 ? (
+                <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={back}>Back</Button>
+              ) : <span />}
+              {step < STEPS.length - 1 ? (
+                <Button onClick={next} iconRight={<ArrowRight size={16} />}>Continue</Button>
+              ) : (
+                <Button size="lg" onClick={submit}>{account ? `Post bounty · ${reward} ${tokenMeta.symbol}` : 'Connect wallet to post'}</Button>
+              )}
             </div>
-          </label>
-          <label>
-            Winner
-            <select value={win} onChange={(e) => setWin(Number(e.target.value) as 0 | 1)}>
-              <option value={0}>First valid solution</option>
-              <option value={1}>Fewest gates (sealed until deadline)</option>
-            </select>
-          </label>
+          </div>
+
+          {/* ---------------- Summary aside ---------------- */}
+          <aside className="sticky-aside">
+            <Card variant="sunken">
+              <div className="stack gap-4">
+                <span className="t-label">Your bounty</span>
+                <div className="stack gap-1">
+                  <strong>{title || 'Untitled bounty'}</strong>
+                  <span className="t-small t-muted clamp-2">{description || 'No description yet.'}</span>
+                </div>
+                <div className="ds-divider" />
+                <div className="stack gap-2 t-small">
+                  <div className="cluster between"><span className="t-muted">Inputs</span><span>{nIn}</span></div>
+                  <div className="cluster between"><span className="t-muted">Answers</span><span>{nOut}</span></div>
+                  <div className="cluster between"><span className="t-muted">Cases checked</span><span>{(1 << nIn).toLocaleString()}</span></div>
+                  <div className="cluster between"><span className="t-muted">Reward</span><span>{reward || '0'} {tokenMeta.symbol}</span></div>
+                </div>
+                <div className="ds-divider" />
+                <p className="t-caption">
+                  {[
+                    'Tip: the description is what solvers read first. Be specific about edge cases.',
+                    'Tip: name inputs as yes/no questions. Solvers use these names in their answers.',
+                    'Tip: the answer table is the contract. Solvers are judged only on it.',
+                    'Tip: bigger rewards attract solvers faster.',
+                    'You can cancel and get your reward back as long as nobody has reserved an answer.',
+                  ][step]}
+                </p>
+              </div>
+            </Card>
+          </aside>
         </div>
-        <div className="row">
-          <label>
-            Open for (hours)
-            <input type="number" min={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} />
-          </label>
-          <label>
-            Reveal window (minutes)
-            <input type="number" min={5} max={10080} value={revealMin} onChange={(e) => setRevealMin(Number(e.target.value))} />
-          </label>
-          <label>
-            Max gates (0 = no cap)
-            <input type="number" min={0} value={maxGates} onChange={(e) => setMaxGates(Number(e.target.value))} />
-          </label>
-        </div>
-        <p className="hint">
-          {win === 0
-            ? 'The earliest-committed submission that passes every row wins. It can be paid out before the deadline.'
-            : 'Submissions stay sealed until the deadline. Then they are revealed, and the passing circuit with the fewest gates wins.'}{' '}
-          5% platform fee on payout. If nobody passes, your reward is refunded.
-        </p>
-        {err && <Notice tone="bad">{err}</Notice>}
-        <button className="btn" disabled={!!busy || !!spec.error} onClick={submit}>
-          {busy ?? (account ? 'Post bounty' : 'Connect wallet to post')}
-        </button>
       </div>
     </div>
   )

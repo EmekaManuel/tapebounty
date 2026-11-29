@@ -1,0 +1,140 @@
+/*
+ * TapeBounty design tokens.
+ * Every color, size and timing in the app comes from here. Components never use raw values.
+ * Light is the default theme; dark follows the OS setting, or [data-theme="dark"] on <html>.
+ */
+
+:root {
+  /* ---------- Color: neutrals ---------- */
+  --color-bg: #fafaf9;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f4f4f2;
+  --color-border: #e7e6e3;
+  --color-border-strong: #d4d3cf;
+  --color-text: #18181b;
+  --color-text-muted: #57575e;
+  --color-text-subtle: #8a8a91;
+
+  /* ---------- Color: brand (one accent only) ---------- */
+  --color-accent: #0f8a5f;
+  --color-accent-hover: #0b7651;
+  --color-accent-soft: #e7f5ef;
+  --color-accent-text: #0b6b47;
+  --color-on-accent: #ffffff;
+
+  /* ---------- Color: feedback ---------- */
+  --color-success: #0f8a5f;
+  --color-success-soft: #e7f5ef;
+  --color-danger: #c93a3a;
+  --color-danger-soft: #fcecec;
+  --color-warning: #a86a00;
+  --color-warning-soft: #fdf4e3;
+  --color-info: #2f5fd0;
+  --color-info-soft: #edf2fd;
+
+  --color-focus: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  --color-overlay: rgb(16 16 20 / 0.45);
+
+  /* ---------- Typography ---------- */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;   /* 12 */
+  --text-sm: 0.875rem;  /* 14 */
+  --text-md: 1rem;      /* 16 */
+  --text-lg: 1.125rem;  /* 18 */
+  --text-xl: 1.375rem;  /* 22 */
+  --text-2xl: 1.75rem;  /* 28 */
+  --text-3xl: 2.25rem;  /* 36 */
+  --text-4xl: 3rem;     /* 48 */
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.02em;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --space-1: 0.25rem;  /* 4 */
+  --space-2: 0.5rem;   /* 8 */
+  --space-3: 0.75rem;  /* 12 */
+  --space-4: 1rem;     /* 16 */
+  --space-5: 1.25rem;  /* 20 */
+  --space-6: 1.5rem;   /* 24 */
+  --space-8: 2rem;     /* 32 */
+  --space-10: 2.5rem;  /* 40 */
+  --space-12: 3rem;    /* 48 */
+  --space-16: 4rem;    /* 64 */
+  --space-20: 5rem;    /* 80 */
+
+  /* ---------- Shape ---------- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  --border-width: 1px;
+
+  /* ---------- Elevation ---------- */
+  --shadow-sm: 0 1px 2px rgb(16 16 20 / 0.05);
+  --shadow-md: 0 2px 8px rgb(16 16 20 / 0.06), 0 1px 2px rgb(16 16 20 / 0.04);
+  --shadow-lg: 0 16px 48px rgb(16 16 20 / 0.14), 0 2px 6px rgb(16 16 20 / 0.06);
+
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+
+  /* ---------- Layout ---------- */
+  --container-max: 1080px;
+  --container-narrow: 720px;
+  --header-height: 64px;
+
+  /* ---------- Layers ---------- */
+  --z-header: 10;
+  --z-popover: 20;
+  --z-dialog: 30;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #0e0f11;
+    --color-surface: #16171a;
+    --color-surface-sunken: #111214;
+    --color-border: #26272c;
+    --color-border-strong: #34363c;
+    --color-text: #ededef;
+    --color-text-muted: #a5a6ad;
+    --color-text-subtle: #75767d;
+
+    --color-accent: #34c88f;
+    --color-accent-hover: #4ed6a0;
+    --color-accent-soft: #10291f;
+    --color-accent-text: #5fdcaa;
+    --color-on-accent: #04140d;
+
+    --color-success: #34c88f;
+    --color-success-soft: #10291f;
+    --color-danger: #f07070;
+    --color-danger-soft: #2c1414;
+    --color-warning: #e8b04a;
+    --color-warning-soft: #2b2110;
+    --color-info: #7aa2f7;
+    --color-info-soft: #141c30;
+
+    --color-overlay: rgb(0 0 0 / 0.6);
+    --shadow-md: 0 2px 8px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5);
+
+    color-scheme: dark;
+  }
+}

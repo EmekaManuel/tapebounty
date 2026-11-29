@@ -131,13 +131,26 @@ export function simulate(els: Element[], nIn: number, nOut: number, x: bigint): 
  *                         i0..iN (inputs), or names given with `name = NAND a b`
  *  3. expressions:        `out0 = (i0 & i1) | ~i2` (see compileExpressions)
  */
-export function parseSolution(src: string, nIn: number, nOut: number): Element[] {
+export type Names = { inputs?: string[]; outputs?: string[] }
+
+/** Turns a human label ("Has paid?") into an identifier usable in rules ("has_paid"). */
+export function toIdentifier(label: string, fallback: string): string {
+  const id = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  if (!id) return fallback
+  if (RESERVED_WORDS.includes(id)) return `${id}_`
+  return /^[0-9]/.test(id) ? `_${id}` : id
+}
+
+export function parseSolution(src: string, nIn: number, nOut: number, names?: Names): Element[] {
   const s = src.trim()
   if (/^0x[0-9a-fA-F]*$/.test(s)) return decode(s as Hex)
   const lines = stripComments(s)
-  const isGateList = lines.every((l) => /^(\w+\s*=\s*)?(NAND|LATCH)\b/i.test(l))
+  const isGateList = lines.length > 0 && lines.every((l) => /^(\w+\s*=\s*)?(NAND|LATCH)\b/i.test(l))
   if (isGateList) return parseGateList(lines, nIn)
-  return compileExpressions(s, nIn, nOut)
+  return compileExpressions(s, nIn, nOut, names)
 }
 
 function stripComments(s: string) {
@@ -183,6 +196,10 @@ function parseGateList(lines: string[], nIn: number): Element[] {
 
 type Tok = { t: 'id' | 'op' | 'num'; v: string }
 
+/** Plain-English operators, so rules can read "member and (paid or invited)". */
+const WORD_OPS: Record<string, string> = { and: '&', or: '|', not: '~', xor: '^' }
+export const RESERVED_WORDS = Object.keys(WORD_OPS)
+
 function tokenize(s: string): Tok[] {
   const out: Tok[] = []
   const re = /\s*(?:([A-Za-z_]\w*)|(\d+)|(\|\||&&|[~!&|^()]))/y
@@ -196,7 +213,9 @@ function tokenize(s: string): Tok[] {
       throw new NetlistError(`unexpected "${s.slice(pos).trim()[0]}" in "${s}"`)
     }
     pos = re.lastIndex
-    if (m[1]) out.push({ t: 'id', v: m[1] })
+    const word = m[1]?.toLowerCase()
+    if (word && WORD_OPS[word]) out.push({ t: 'op', v: WORD_OPS[word] })
+    else if (m[1]) out.push({ t: 'id', v: m[1] })
     else if (m[2]) out.push({ t: 'num', v: m[2] })
     else out.push({ t: 'op', v: m[3] === '||' ? '|' : m[3] === '&&' ? '&' : m[3] === '!' ? '~' : m[3] })
   }
@@ -253,22 +272,23 @@ class Graph {
  * Compiles boolean expressions to NAND.
  *   inputs: i0..i{nIn-1} (or a, b, c... for nIn <= 26)
  *   lines:  `name = expr`; outputs are `out` (when nOut = 1) or out0..out{nOut-1}
- *   ops:    ~ ! (not), & && (and), ^ (xor), | || (or), parentheses, constants 0/1
+ *   ops:    ~ ! not, & && and, ^ xor, | || or, parentheses, constants 0/1
  * Precedence: ~  >  &  >  ^  >  |
  */
-export function compileExpressions(src: string, nIn: number, nOut: number): Element[] {
+export function compileExpressions(src: string, nIn: number, nOut: number, names?: Names): Element[] {
   const base = 2 + nIn
   const g = new Graph(base)
   const env = new Map<string, number>()
   for (let i = 0; i < nIn; i++) {
     env.set(`i${i}`, 2 + i)
-    if (nIn <= 26) env.set(String.fromCharCode(97 + i), 2 + i)
+    if (nIn <= 26 && !names?.inputs) env.set(String.fromCharCode(97 + i), 2 + i)
+    if (names?.inputs?.[i]) env.set(names.inputs[i], 2 + i)
   }
 
   const lines = stripComments(src.replace(/;/g, '\n'))
   for (const line of lines) {
     const m = /^([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(line)
-    if (!m) throw new NetlistError(`expected "name = expression", got "${line}"`)
+    if (!m) throw new NetlistError(`Each line should look like "name = rule". Check: "${line}"`)
     const toks = tokenize(m[2])
     let p = 0
     const peek = () => toks[p]
@@ -296,7 +316,7 @@ export function compileExpressions(src: string, nIn: number, nOut: number): Elem
         return Number(t.v)
       }
       const v = env.get(t.v)
-      if (v === undefined) throw new NetlistError(`unknown name "${t.v}" in "${line}"`)
+      if (v === undefined) throw new NetlistError(`"${t.v}" isn't an input name or an earlier line`)
       return v
     }
     const andE = (): number => {
@@ -328,11 +348,13 @@ export function compileExpressions(src: string, nIn: number, nOut: number): Elem
     env.set(m[1], v)
   }
 
-  const outNames = nOut === 1 && env.has('out') ? ['out'] : Array.from({ length: nOut }, (_, k) => `out${k}`)
-  const roots = outNames.map((n) => {
-    const v = env.get(n)
-    if (v === undefined) throw new NetlistError(`missing output "${n}"`)
-    return v
+  const roots = Array.from({ length: nOut }, (_, k) => {
+    const candidates = [names?.outputs?.[k], `out${k}`, nOut === 1 ? 'out' : undefined].filter(Boolean) as string[]
+    for (const c of candidates) {
+      const v = env.get(c)
+      if (v !== undefined) return v
+    }
+    throw new NetlistError(`Missing a line for the answer "${candidates[0]}", e.g. ${candidates[0]} = …`)
   })
   return placeOutputsLast(g.els, base, roots)
 }

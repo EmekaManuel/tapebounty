@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compileExpressions, decode, encode, parseSolution, simulate, stats, type Element } from './netlist'
+import { compileExpressions, decode, encode, parseSolution, simulate, stats, toIdentifier, type Element } from './netlist'
 import { firstMismatch, inputBytes, tableFromFunction, tableFromNetlist } from './table'
 
 describe('binary format', () => {
@@ -66,6 +66,21 @@ describe('expression compiler', () => {
       1,
       '(x & 3) > (x >> 2)',
     )
+  })
+})
+
+describe('named inputs and plain-word operators', () => {
+  it('compiles "allow = member and (paid or invited)"', () => {
+    const names = { inputs: ['member', 'paid', 'invited'], outputs: ['allow'] }
+    const els = compileExpressions('allow = member and (paid or invited)', 3, 1, names)
+    const table = tableFromFunction('member && (paid || invited)', 3, 1, names.inputs)
+    expect(firstMismatch(els, table, 3, 1)).toBe(-1)
+  })
+  it('toIdentifier makes safe names', () => {
+    expect(toIdentifier('Has paid?', 'i0')).toBe('has_paid')
+    expect(toIdentifier('3rd vote', 'i2')).toBe('_3rd_vote')
+    expect(toIdentifier('or', 'i0')).toBe('or_')
+    expect(toIdentifier('!!', 'i4')).toBe('i4')
   })
 })
 

@@ -3,8 +3,10 @@ import { bountyBoardAbi } from '../abi/BountyBoard'
 import { circuitsAbi } from '../abi/tapeout'
 import { config } from '../config'
 import { publicClient } from './wallet'
+import { toIdentifier } from './netlist'
 
-export const WIN = ['First valid', 'Fewest gates'] as const
+export const WIN = ['First working answer wins', 'Smallest circuit wins'] as const
+export const WIN_SHORT = ['First to solve', 'Smallest wins'] as const
 export const SUB_STATUS = ['None', 'Committed', 'Revealed', 'Valid', 'Invalid'] as const
 export const SubStatus = { NONE: 0, COMMITTED: 1, REVEALED: 2, VALID: 3, INVALID: 4 } as const
 export type SubStatus = (typeof SubStatus)[keyof typeof SubStatus]
@@ -43,10 +45,23 @@ export type Submission = {
 export type BountyMeta = {
   title: string
   description: string
+  /** Human labels for each input / output, in order (input 0 first). */
+  inputLabels?: string[]
+  outputLabels?: string[]
   /** How the requester defined the spec, so solvers can read it. */
-  spec?: { kind: 'js' | 'grid' | 'circuit'; source: string }
+  spec?: { kind: 'table' | 'rule' | 'js' | 'grid' | 'circuit'; source: string }
+  /** Legacy free-text descriptions (v1). */
   inputs?: string
   outputs?: string
+}
+
+/** Input/output labels and the identifiers solvers can use in rules. */
+export function namesOf(b: Pick<Bounty, 'nIn' | 'nOut' | 'meta'>) {
+  const inputLabels = Array.from({ length: b.nIn }, (_, i) => b.meta.inputLabels?.[i] || `Input ${i + 1}`)
+  const outputLabels = Array.from({ length: b.nOut }, (_, k) => b.meta.outputLabels?.[k] || (b.nOut === 1 ? 'Answer' : `Answer ${k + 1}`))
+  const inputs = inputLabels.map((l, i) => (b.meta.inputLabels?.[i] ? toIdentifier(l, `i${i}`) : `i${i}`))
+  const outputs = outputLabels.map((l, k) => (b.meta.outputLabels?.[k] ? toIdentifier(l, `out${k}`) : b.nOut === 1 ? 'out' : `out${k}`))
+  return { inputLabels, outputLabels, inputs, outputs }
 }
 
 const board = { address: config.board, abi: bountyBoardAbi } as const
@@ -138,6 +153,19 @@ export function rowsPerChunk(gateCount: number, totalRows: number) {
 }
 
 // ------------------------------------------------------------------ status helpers
+
+export type Status = { label: string; tone: 'success' | 'warning' | 'info' | 'neutral'; detail: string }
+
+/** One plain-language status for a bounty. */
+export function statusOf(b: Bounty, now: number, settleAt: number): Status {
+  if (b.settled) return b.best ? { label: 'Paid out', tone: 'neutral', detail: 'The reward went to the winning solver.' } : { label: 'Refunded', tone: 'neutral', detail: 'Nobody delivered a working circuit, so the reward went back to the poster.' }
+  if (b.win === 0 && b.best && now > settleAt) return { label: 'Ready to pay', tone: 'success', detail: 'A circuit passed every check. Anyone can release the payment.' }
+  if (b.win === 0 && b.best) return { label: 'Solved', tone: 'success', detail: 'A circuit passed every check. Payment unlocks after a short safety window.' }
+  if (now <= b.deadline) return { label: 'Open', tone: 'success', detail: 'Accepting answers.' }
+  if (now <= b.deadline + b.revealWindow) return { label: 'Revealing', tone: 'warning', detail: 'Answers are being revealed and checked.' }
+  if (now <= settleAt) return { label: 'Checking', tone: 'warning', detail: 'Final checks are running.' }
+  return { label: 'Ready to settle', tone: 'info', detail: b.best ? 'The winner can now be paid.' : 'No working answer. The poster can be refunded.' }
+}
 
 export type Phase = 'open' | 'revealing' | 'settling' | 'settled'
 

@@ -5,6 +5,13 @@
 import { bytesToHex, hexToBytes, type Hex } from 'viem'
 import { simulate, type Element } from './netlist'
 
+/** Builds a table from per-row answers (outputs[row] = output value). Used by the Yes/No grid editor. */
+export function tableFromRows(values: bigint[], nOut: number): Uint8Array {
+  const t = new Uint8Array(values.length * rowBytes(nOut))
+  values.forEach((v, x) => t.set(packRow(v, nOut), x * rowBytes(nOut)))
+  return t
+}
+
 export const rowBytes = (nOut: number) => Math.ceil(nOut / 8)
 export const inBytes = (nIn: number) => Math.ceil(nIn / 8)
 export const MAX_TABLE_BYTES = 24_575
@@ -50,15 +57,17 @@ function toBig(r: unknown, x: number): bigint {
  *   bits : the input bits as an array of 0/1 (bits[0] = input 0)
  * and returns the output value or a bit array.
  */
-export function tableFromFunction(src: string, nIn: number, nOut: number): Uint8Array {
+export function tableFromFunction(src: string, nIn: number, nOut: number, inputNames?: string[]): Uint8Array {
   const body = /\breturn\b/.test(src) ? src : `return (${src})`
-  // The requester's own code, run in the requester's own browser.
-  const fn = new Function('x', 'bits', body) as (x: number, bits: number[]) => unknown
+  const named = (inputNames ?? []).map((n, i) => [n, i] as const).filter(([n]) => /^[A-Za-z_]\w*$/.test(n))
+  const names = named.map(([n]) => n)
+  // The requester's own code, run in the requester's own browser. Named inputs are passed as parameters.
+  const fn = new Function('x', 'bits', ...names, body) as (x: number, bits: number[], ...v: number[]) => unknown
   const rows = 1 << nIn
   const t = new Uint8Array(rows * rowBytes(nOut))
   for (let x = 0; x < rows; x++) {
     const bits = Array.from({ length: nIn }, (_, i) => (x >> i) & 1)
-    const v = toBig(fn(x, bits), x)
+    const v = toBig(fn(x, bits, ...named.map(([, i]) => bits[i])), x)
     t.set(packRow(v, nOut), x * rowBytes(nOut))
   }
   return t

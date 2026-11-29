@@ -1,6 +1,6 @@
 // Drives the real UI against the local anvil fork with an injected test wallet, saving screenshots and a video.
 // Prereqs: ./scripts/dev-fork.sh running, and `npm run dev` on :5173.
-// Run: node scripts/ui-tour.mjs [outDir]
+// Run: node scripts/ui-tour.mjs [outDir]          (VARIANTS_ONLY=1 for just the dark/mobile screenshots)
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
@@ -9,9 +9,7 @@ const APP = process.env.APP_URL ?? 'http://localhost:5173'
 const ACCOUNT = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' // anvil #1, unlocked on anvil
 mkdirSync(OUT, { recursive: true })
 
-const browser = await chromium.launch()
-const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, recordVideo: { dir: OUT, size: { width: 1360, height: 900 } }, colorScheme: 'dark' })
-await ctx.addInitScript((account) => {
+const injectWallet = (account) => {
   const rpc = async (method, params) => {
     const r = await fetch('http://127.0.0.1:8545', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
     const j = await r.json()
@@ -19,7 +17,6 @@ await ctx.addInitScript((account) => {
     return j.result
   }
   window.ethereum = {
-    isTestWallet: true,
     request: async ({ method, params }) => {
       if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account]
       if (method === 'eth_chainId') return '0x7a69'
@@ -29,71 +26,115 @@ await ctx.addInitScript((account) => {
     on() {},
     removeListener() {},
   }
-}, ACCOUNT)
-
-const page = await ctx.newPage()
-page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
-const shot = async (name) => {
-  await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
-  console.log('shot', name)
 }
 
-await page.goto(`${APP}/#/`)
-await page.getByText('Connect wallet').click()
-await page.locator('.card').first().waitFor()
-await shot('01-explore')
+const browser = await chromium.launch()
 
-// Post a bounty from the "Fee tier" example
-await page.getByRole('link', { name: 'Post a bounty' }).first().click()
-await page.getByRole('button', { name: 'Fee tier' }).click()
-await page.locator('label:has-text("Reward") input').fill('0.01')
-await shot('02-post')
-await page.getByRole('button', { name: 'Post bounty' }).click()
-await page.waitForURL(/#\/bounty\/\d+/, { timeout: 60_000 })
-await page.getByText('Solve this bounty').waitFor()
-await shot('03-bounty')
-
-// Solve: a wrong attempt first, then the right one
-const editor = page.locator('.solve textarea.code')
-await editor.fill('out0 = i4\nout1 = i3')
-await page.getByText(/Row \d+ fails/).waitFor()
-await shot('04-solve-fail')
-await editor.fill(`ge12 = i3 & i2
-ge4 = i3 | i2
-t3 = ge12 & i4
-t2 = ~t3 & (i3 | (i4 & i5))
-t1 = ~t3 & ~t2 & ge4
-out0 = t3 | t1
-out1 = t3 | t2`)
-await page.getByText(/Passes all 64 rows locally/).waitFor()
-await shot('05-solve-pass')
-
-try {
-  const step = async (label) => {
-    await page.getByRole('button', { name: label }).click()
-    console.log('clicked', label.toString())
+async function tour() {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, recordVideo: { dir: OUT, size: { width: 1360, height: 900 } }, colorScheme: 'light' })
+  await ctx.addInitScript(injectWallet, ACCOUNT)
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
+  const shot = async (name, full = true) => {
+    await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full })
+    console.log('shot', name)
   }
-  await step(/^Commit/)
-  await page.getByRole('button', { name: /^Tape out/ }).waitFor({ timeout: 60_000 })
-  await step(/^Tape out/)
-  await page.getByRole('button', { name: /^Reveal circuit/ }).waitFor({ timeout: 90_000 })
-  await step(/^Reveal circuit/)
-  await page.getByRole('button', { name: /^Verify on chain/ }).waitFor({ timeout: 60_000 })
-  await step(/^Verify on chain/)
-  await page.getByText(/Verified on every row/).waitFor({ timeout: 120_000 })
-  await page.waitForTimeout(11_000) // allow the 10s refresh to update the submissions table
-  await shot('06-verified')
+  const dialogDone = async (name, timeout = 120_000) => {
+    const done = page.getByRole('dialog').getByRole('button', { name: 'Done' })
+    await done.waitFor({ timeout })
+    await shot(name, false)
+    await done.click()
+  }
 
-  await page.getByRole('button', { name: 'proof' }).first().click()
-  await page.getByRole('button', { name: /Re-verify every row/ }).click()
-  await page.getByText(/All 64 rows match/).waitFor({ timeout: 60_000 })
-  await shot('07-proof')
-} catch (e) {
-  console.log('FAILED:', e.message.split('\n')[0])
-  console.log('UI errors:', await page.locator('.notice-bad').allInnerTexts().catch(() => []))
-  await shot('99-failure').catch(() => {})
+  try {
+    await page.goto(`${APP}/#/`)
+    await page.locator('.bounty-card').first().waitFor()
+    await shot('01-home')
+
+    await page.getByRole('link', { name: 'How it works' }).first().click()
+    await page.getByText('Words you’ll see').waitFor()
+    await shot('02-how')
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click()
+
+    // Post wizard with the Access rule template
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Post a bounty' }).click()
+    await page.getByRole('radio', { name: /Access rule/ }).click()
+    await shot('03-post-describe')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await shot('04-post-inputs')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByText('Preview of the answer table').waitFor()
+    await shot('05-post-answers-rule')
+    await page.getByRole('button', { name: 'Fill in a table' }).click()
+    await shot('06-post-answers-table')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.locator('#reward').fill('0.02')
+    await shot('07-post-reward')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await shot('08-post-review')
+    await page.getByRole('button', { name: /^Post bounty/ }).click()
+    await dialogDone('08b-post-success')
+    await page.waitForURL(/#\/bounty\/\d+/, { timeout: 30_000 })
+    await page.locator('#answer').waitFor()
+    await shot('09-bounty')
+
+    // Solve: wrong answer, then right answer
+    const editor = page.locator('#answer')
+    await editor.fill('allow = member and paid')
+    await page.getByText(/Case \d+ of 8 is wrong/).waitFor()
+    await page.locator('#solve').screenshot({ path: `${OUT}/10-solve-wrong.png` })
+    await editor.fill('allow = member and (paid or invited)')
+    await page.getByText('Passes all 8 cases').waitFor()
+    await page.locator('#solve').screenshot({ path: `${OUT}/11-solve-right.png` })
+    console.log('shot 10/11 solve')
+    await page.locator('#solve').getByRole('button', { name: 'Submit answer' }).click()
+    await page.getByRole('dialog').waitFor()
+    await page.waitForTimeout(2500)
+    await shot('12-submit-dialog', false)
+    await dialogDone('12b-submit-success', 180_000)
+    await page.waitForTimeout(9_000) // allow the periodic refresh
+    await shot('13-bounty-after')
+
+    await page.getByRole('button', { name: 'Verify' }).first().click()
+    await page.getByRole('button', { name: 'Run the check' }).click()
+    await page.getByText(/All 8 cases match/).waitFor({ timeout: 60_000 })
+    await shot('14-proof')
+
+    await page.goto(`${APP}/#/design`)
+    await page.getByRole('heading', { name: 'Principles' }).waitFor()
+    await shot('15-design-system')
+  } catch (e) {
+    console.log('FAILED:', e.message.split('\n')[0])
+    console.log('UI errors:', await page.locator('.ds-callout--danger').allInnerTexts().catch(() => []))
+    await shot('99-failure')
+  }
+  await ctx.close()
 }
 
-await ctx.close()
+async function variants() {
+  for (const [name, opts] of [
+    ['dark', { viewport: { width: 1360, height: 900 }, colorScheme: 'dark' }],
+    ['mobile', { viewport: { width: 390, height: 844 }, colorScheme: 'light', deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
+  ]) {
+    const ctx = await browser.newContext(opts)
+    await ctx.addInitScript(injectWallet, ACCOUNT)
+    const page = await ctx.newPage()
+    await page.goto(`${APP}/#/`)
+    await page.locator('.bounty-card').first().waitFor()
+    await page.screenshot({ path: `${OUT}/v-${name}-home.png`, fullPage: name === 'mobile' })
+    await page.goto(`${APP}/#/bounty/0`)
+    await page.getByText('What the circuit must do').waitFor()
+    await page.screenshot({ path: `${OUT}/v-${name}-bounty.png`, fullPage: name === 'mobile' })
+    await page.goto(`${APP}/#/post`)
+    await page.getByText('Start from an example').waitFor()
+    await page.screenshot({ path: `${OUT}/v-${name}-post.png`, fullPage: name === 'mobile' })
+    console.log('shot variants', name)
+    await ctx.close()
+  }
+}
+
+if (!process.env.VARIANTS_ONLY) await tour()
+await variants()
 await browser.close()
 console.log('done')
