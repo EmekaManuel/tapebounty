@@ -6,7 +6,9 @@ import { bountyBoardAbi } from '../abi/BountyBoard'
 import { circuitsAbi } from '../abi/tapeout'
 import { config } from '../config'
 import { Badge, Button, Callout, Card, Disclosure, EmptyState, Progress, Skeleton, Stat, Term } from '../design'
-import { fetchBounty, fetchSubmissions, fetchTable, fetchTimes, namesOf, statusOf, SubStatus, WIN, type Bounty, type Submission } from '../lib/board'
+import { decode, type Element } from '../lib/netlist'
+import { CircuitDiagram } from '../components/CircuitDiagram'
+import { fetchBounty, fetchNetlist, fetchSubmissions, fetchTable, fetchTimes, namesOf, statusOf, SubStatus, WIN, type Bounty, type Submission } from '../lib/board'
 import { inputBytes, rowBytes, rowValue } from '../lib/table'
 import { errorMessage, send } from '../lib/tx'
 import { useTxFlow } from '../lib/txflow'
@@ -50,6 +52,8 @@ export function BountyPage() {
   const [settleAt, setSettleAt] = useState(0)
   const [err, setErr] = useState<string>()
   const [proofOf, setProofOf] = useState<number>()
+  const [leaderEls, setLeaderEls] = useState<Element[]>()
+  const leaderKey = bounty?.best ? `${subs[bounty.best - 1]?.cpu}:${subs[bounty.best - 1]?.circuitId}` : ''
 
   const refresh = useCallback(async () => {
     try {
@@ -68,6 +72,12 @@ export function BountyPage() {
     const t = setInterval(refresh, 8_000)
     return () => clearInterval(t)
   }, [id, refresh])
+
+  useEffect(() => {
+    if (!leaderKey || leaderKey.startsWith('undefined')) return setLeaderEls(undefined)
+    const [cpu, id] = leaderKey.split(':')
+    fetchNetlist(cpu as Address, BigInt(id)).then((nl) => setLeaderEls(decode(nl))).catch(() => setLeaderEls(undefined))
+  }, [leaderKey])
 
   if (err)
     return (
@@ -162,6 +172,25 @@ export function BountyPage() {
               </Disclosure>
             </div>
           </Card>
+
+          {leader && leaderEls && (
+            <Card>
+              <div className="stack gap-4">
+                <div className="cluster between gap-3">
+                  <div className="stack gap-1">
+                    <h2 className="t-h3">{bounty.settled ? 'Winning circuit' : 'Leading circuit'}</h2>
+                    <span className="t-small t-muted">
+                      Circuit #{leader.circuitId.toString()} · {leader.gateCount} NAND gates · passed all {rows.toLocaleString()} cases
+                    </span>
+                  </div>
+                  <Badge tone="success">Verified</Badge>
+                </div>
+                <div className="circuit-frame">
+                  <CircuitDiagram els={leaderEls} nIn={bounty.nIn} nOut={bounty.nOut} inputLabels={names.inputs} outputLabels={names.outputs} />
+                </div>
+              </div>
+            </Card>
+          )}
 
           <Solve bounty={bounty} table={table} subs={subs} now={now} onChange={refresh} />
 

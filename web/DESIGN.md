@@ -2,6 +2,32 @@
 
 A live reference of every token and component is at **`/#/design`** in the running app.
 
+## Brand
+
+- **Idea:** TapeBounty is about logic you can verify. The look is closer to an engineering notebook than a crypto dashboard:
+  warm paper, ink, hairline rules, real schematics, and one signal-orange accent.
+- **Mark:** a NAND gate (the single building block of every TapeOut circuit) with an orange output bubble. Geometry is
+  in `src/brand/Logo.tsx` (`MARK_D`, `MARK_BUBBLE`) and mirrored in the SVG files.
+- **Type:** *Instrument Serif* for display and page titles (italic for the second clause of a headline), *Geist* for
+  interface text, *Geist Mono* for labels, numbers in tables, identifiers and addresses. All self-hosted via
+  `@fontsource`, so the static build works on DeWEB with no external requests.
+- **Color:** ink (`--color-ink`) for primary actions; orange (`--color-accent`) only for the brand bubble, the
+  “answer” column, the current step, and live signal pulses. Green is reserved for verified/success states.
+- **Imagery:** never stock art or gradients. Visuals are real product objects drawn by code:
+  `CircuitDiagram` (schematics from any netlist), `Specimen` (hero), answer tables.
+
+### Assets
+
+| File | Use |
+|---|---|
+| `public/favicon.svg` | Browser tab icon (ink tile) |
+| `public/brand/mark.svg`, `mark-inverse.svg` | Mark on light and dark backgrounds |
+| `public/brand/favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Icons (manifest, iOS) |
+| `public/brand/og-image.png` | 1200×630 social card, rendered from the `/#/_og` route |
+| `public/site.webmanifest` | PWA manifest |
+
+Regenerate the PNGs after changing the mark or the social card: `npm run dev` then `npm run brand`.
+
 ## Principles
 
 1. **Plain words first.** Write for someone who has never heard of a circuit. Say “Reserve your spot”, not “commit”;
@@ -30,15 +56,15 @@ A live reference of every token and component is at **`/#/design`** in the runni
 
 ## Tokens
 
-- **Color:** neutrals (`--color-bg`, `--color-surface`, `--color-surface-sunken`, `--color-border(-strong)`,
-  `--color-text(-muted|-subtle)`), **one accent** (`--color-accent`, `-hover`, `-soft`, `-text`, `--color-on-accent`),
-  and feedback colors (`success`, `danger`, `warning`, `info`, each with a `-soft` background). The accent marks primary
-  actions, success and money. Use feedback colors only for status.
-- **Type:** `--text-xs` (12) … `--text-4xl` (48). Use the classes `.t-display`, `.t-h1`…`.t-h4`, `.t-lead`,
-  `.t-body`, `.t-small`, `.t-caption`, `.t-label`. Monospace only for code, addresses and identifiers.
+- **Color:** paper neutrals (`--color-bg`, `--color-surface`, `--color-surface-sunken`, `--color-border(-strong)`,
+  `--color-text(-muted|-subtle)`), ink for primary actions (`--color-ink`, `--color-on-ink`), **one accent**
+  (`--color-accent`, `-hover`, `-soft`, `-text`) used sparingly, and feedback colors (`success`, `danger`, `warning`,
+  `info`, each with a `-soft` background) used only for status. Schematics use `--color-wire` and `--color-gate`.
+- **Type:** `--font-display` / `--font-sans` / `--font-mono`, sizes `--text-xs` (12) … `--text-5xl` (72). Classes:
+  `.t-display` and `.t-h1` (serif), `.t-h2`…`.t-h4`, `.t-lead`, `.t-body`, `.t-small`, `.t-caption`, `.t-label` (mono).
 - **Space:** a 4px grid, `--space-1` (4) … `--space-20` (80). Cards use `--space-6` padding, and page sections are
   `--space-16` apart.
-- **Radius:** `sm` 6 (badges, small buttons), `md` 10 (inputs, buttons), `lg` 14 (cards), `xl` 20 (dialogs).
+- **Radius:** `sm` 4 (badges, chips), `md` 6 (inputs, buttons), `lg` 10 (cards, dialogs), `xl` 14 (social card).
 - **Elevation:** `--shadow-sm` (resting controls), `-md` (hovered cards), `-lg` (dialogs).
 - **Motion:** `--duration-fast` 120ms (hover), `-base` 200ms, `-slow` 320ms (enter), easing `--ease-out`.
   `prefers-reduced-motion` disables animation.
@@ -49,7 +75,7 @@ Never write a raw color, font size or spacing value in a component. Add a token 
 
 | Component | Use for |
 |---|---|
-| `Button` | Actions. `variant`: primary / secondary / ghost / danger. `size`: sm / md / lg. `loading`, `icon`, `to` (router link), `href` (external) |
+| `Button` | Actions. `variant`: primary (ink) / accent / secondary / ghost / danger. `size`: sm / md / lg. `loading`, `icon`, `to` (router link), `href` (external) |
 | `Card` | Grouping content. `variant="sunken"` for supporting info, `to` makes it a link |
 | `Badge` | Status. `tone`: neutral / success / warning / danger / info, plus `dot` and `solid` |
 | `Field` | Label, hint and error around any input. Inputs use `.ds-input`, `.ds-select`, `.ds-textarea` (`--code` for code) |
@@ -65,7 +91,9 @@ Never write a raw color, font size or spacing value in a component. Add a token 
 | `Disclosure` | Optional detail (advanced settings, FAQ, big tables) |
 | `EmptyState` | Lists with nothing in them. Always offer a next action |
 | `Skeleton` | Loading placeholders shaped like the content |
-| `Bit` | A Yes/No value. With `onToggle` it becomes an editable cell |
+| `Bit` | A Yes/No value (`accent` for answer columns). With `onToggle` it becomes an editable cell |
+| `CircuitDiagram` | Schematic of a NAND netlist. `animate` adds signal pulses (hero only) |
+| `Specimen` | The hero product visual |
 
 ## Voice
 

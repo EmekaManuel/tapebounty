@@ -19,6 +19,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
+  font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -47,10 +48,10 @@ button, input, select, textarea {
   color: inherit;
 }
 
+:focus { outline: none; }
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 code, kbd, .mono {
@@ -70,20 +71,23 @@ code, kbd, .mono {
 }
 
 /* ---------- Type styles ---------- */
-.t-display { font-size: clamp(var(--text-3xl), 5vw, var(--text-4xl)); font-weight: var(--weight-bold); line-height: var(--leading-tight); letter-spacing: -0.03em; }
-.t-h1 { font-size: var(--text-3xl); }
-.t-h2 { font-size: var(--text-2xl); }
-.t-h3 { font-size: var(--text-xl); }
-.t-h4 { font-size: var(--text-lg); }
+/* Display and page titles use the serif. Interface text is sans. Technical detail is mono. */
+.t-display { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.75rem, 6.2vw, var(--text-5xl)); line-height: 1.02; letter-spacing: var(--tracking-display); }
+.t-display em, .t-h1 em { font-style: italic; color: var(--color-text-muted); }
+.t-h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.25rem, 4.4vw, var(--text-4xl)); line-height: 1.05; letter-spacing: var(--tracking-display); }
+.t-h2 { font-size: var(--text-2xl); font-weight: var(--weight-semibold); letter-spacing: -0.02em; }
+.t-h3 { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+.t-h4 { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
 .t-lead { font-size: var(--text-lg); color: var(--color-text-muted); line-height: var(--leading-normal); }
 .t-body { font-size: var(--text-md); }
 .t-small { font-size: var(--text-sm); }
 .t-caption { font-size: var(--text-xs); color: var(--color-text-subtle); }
-.t-label { font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-subtle); }
+.t-label { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--weight-regular); color: var(--color-text-subtle); letter-spacing: 0; }
 .t-muted { color: var(--color-text-muted); }
 .t-subtle { color: var(--color-text-subtle); }
 .t-accent { color: var(--color-accent-text); }
 .t-num { font-variant-numeric: tabular-nums; }
+.t-mono { font-family: var(--font-mono); }
 
 /* ---------- Layout ---------- */
 .container { width: 100%; max-width: var(--container-max); margin-inline: auto; padding-inline: var(--space-6); }
@@ -97,6 +101,5 @@ code, kbd, .mono {
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 
 @media (max-width: 640px) {
-  .container { padding-inline: var(--space-4); }
-  .t-h1 { font-size: var(--text-2xl); }
+  .container { padding-inline: var(--space-5); }
 }

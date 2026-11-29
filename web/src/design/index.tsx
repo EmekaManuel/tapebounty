@@ -12,7 +12,7 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 // ------------------------------------------------------------------ Button
 
 type ButtonProps = {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  variant?: 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger'
   size?: 'sm' | 'md' | 'lg'
   block?: boolean
   loading?: boolean
@@ -265,8 +265,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
   )
 }
 
-export function Bit({ on, onToggle, labels = ['No', 'Yes'] }: { on: boolean; onToggle?: () => void; labels?: [string, string] }) {
-  const cls = cx('ds-bit', on ? 'ds-bit--on' : 'ds-bit--off')
+export function Bit({ on, onToggle, accent, labels = ['No', 'Yes'] }: { on: boolean; onToggle?: () => void; accent?: boolean; labels?: [string, string] }) {
+  const cls = cx('ds-bit', on ? 'ds-bit--on' : 'ds-bit--off', accent && 'ds-bit--accent')
   if (onToggle)
     return (
       <button type="button" className={cls} onClick={onToggle} aria-pressed={on}>

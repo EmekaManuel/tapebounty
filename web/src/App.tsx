@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { LogOut, Menu, Wallet, X } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { chain, config, ZERO } from './config'
 import { useWallet } from './lib/wallet'
 import { Button, Callout } from './design'
+import { Logo } from './brand/Logo'
+import { OgImage } from './pages/OgImage'
 import { short } from './components/ui'
 import { Home } from './pages/Home'
 import { HowItWorks } from './pages/HowItWorks'
@@ -11,26 +13,12 @@ import { Post } from './pages/Post'
 import { BountyPage } from './pages/BountyPage'
 import { DesignSystem } from './pages/DesignSystem'
 
-function Logo() {
-  return (
-    <Link to="/" className="logo" aria-label="TapeBounty home">
-      <span className="logo__mark" aria-hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-          <path d="M5 6h6a6 6 0 0 1 0 12H5z" />
-          <path d="M17 12h3" />
-        </svg>
-      </span>
-      TapeBounty
-    </Link>
-  )
-}
-
 function WalletButton() {
   const { account, connect, disconnect, hasProvider } = useWallet()
   const [busy, setBusy] = useState(false)
   if (!hasProvider)
     return (
-      <Button variant="secondary" size="sm" href="https://web3.okx.com/download" icon={<Wallet size={14} />}>
+      <Button variant="secondary" size="sm" href="https://web3.okx.com/download">
         Get a wallet
       </Button>
     )
@@ -39,7 +27,6 @@ function WalletButton() {
       <Button
         size="sm"
         loading={busy}
-        icon={<Wallet size={14} />}
         onClick={async () => {
           setBusy(true)
           await connect().catch(() => {})
@@ -66,7 +53,9 @@ function Header() {
   return (
     <header className="app-header">
       <div className="container app-header__inner">
-        <Logo />
+        <Link to="/" aria-label="TapeBounty home" className="logo-link">
+          <Logo />
+        </Link>
         <nav className={open ? 'app-nav app-nav--open' : 'app-nav'} aria-label="Main">
           <NavLink to="/" end>Bounties</NavLink>
           <NavLink to="/post">Post a bounty</NavLink>
@@ -107,6 +96,19 @@ function NetworkBanner() {
   return null
 }
 
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => localStorage.getItem('tb:theme') === 'dark')
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    localStorage.setItem('tb:theme', dark ? 'dark' : 'light')
+  }, [dark])
+  return (
+    <button className="theme-toggle" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
+      {dark ? <Sun size={14} /> : <Moon size={14} />}
+    </button>
+  )
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -115,9 +117,11 @@ function ScrollToTop() {
   return null
 }
 
-export default function App() {
+function Shell() {
+  const { pathname } = useLocation()
+  if (pathname === '/_og') return <OgImage />
   return (
-    <HashRouter>
+    <>
       <ScrollToTop />
       <a href="#main" className="skip-link">Skip to content</a>
       <Header />
@@ -133,15 +137,31 @@ export default function App() {
         </Routes>
       </main>
       <footer className="app-footer">
-        <div className="container cluster between gap-4">
-          <span>TapeBounty · verified circuits on X Layer and TapeOut</span>
-          <span className="cluster gap-4">
+        <div className="container app-footer__inner">
+          <div className="stack gap-3">
+            <Logo size={18} />
+            <span className="t-caption">Verified circuits on X Layer, built with TapeOut.</span>
+          </div>
+          <nav className="app-footer__links" aria-label="Footer">
+            <Link to="/">Bounties</Link>
+            <Link to="/post">Post a bounty</Link>
             <Link to="/how">How it works</Link>
             <Link to="/design">Design system</Link>
-            <span>{chain.name}</span>
-          </span>
+          </nav>
+          <div className="cluster gap-3">
+            <span className="t-label">{chain.name}</span>
+            <ThemeToggle />
+          </div>
         </div>
       </footer>
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Shell />
     </HashRouter>
   )
 }

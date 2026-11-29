@@ -39,7 +39,6 @@ export function HowItWorks() {
             <a
               key={href}
               href={href}
-              className="chip"
               onClick={(e) => {
                 e.preventDefault()
                 document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

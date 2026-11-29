@@ -62,7 +62,7 @@ export function AnswerTable({
                   {showOuts ? (
                     Array.from({ length: nOut }, (_, k) => (
                       <td key={k} className="answer-col">
-                        <Bit on={((v >> BigInt(k)) & 1n) === 1n} onToggle={onToggle ? () => onToggle(x, k) : undefined} />
+                        <Bit accent on={((v >> BigInt(k)) & 1n) === 1n} onToggle={onToggle ? () => onToggle(x, k) : undefined} />
                       </td>
                     ))
                   ) : (

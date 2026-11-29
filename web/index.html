@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TapeBounty: bounties for verified TapeOut circuits</title>
+    <title>TapeBounty: commission on-chain logic, pay only when it's proven</title>
+    <meta name="description" content="Post a rule and lock a reward. Designers compete to build it as a TapeOut circuit on X Layer, and a contract checks every possible input before paying." />
+    <meta name="theme-color" content="#f8f7f4" />
+
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="./brand/apple-touch-icon.png" />
+    <link rel="manifest" href="./site.webmanifest" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TapeBounty" />
+    <meta property="og:description" content="Commission on-chain logic. Pay only when it's proven." />
+    <meta property="og:image" content="./brand/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TapeBounty" />
+    <meta name="twitter:description" content="Commission on-chain logic. Pay only when it's proven." />
+    <meta name="twitter:image" content="./brand/og-image.png" />
+
+    <script>
+      // Apply the saved theme before first paint.
+      try {
+        if (localStorage.getItem('tb:theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

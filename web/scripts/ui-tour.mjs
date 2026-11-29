@@ -48,7 +48,7 @@ async function tour() {
 
   try {
     await page.goto(`${APP}/#/`)
-    await page.locator('.bounty-card').first().waitFor()
+    await page.locator('.btable__row--link').first().waitFor()
     await shot('01-home')
 
     await page.getByRole('link', { name: 'How it works' }).first().click()
@@ -121,7 +121,7 @@ async function variants() {
     await ctx.addInitScript(injectWallet, ACCOUNT)
     const page = await ctx.newPage()
     await page.goto(`${APP}/#/`)
-    await page.locator('.bounty-card').first().waitFor()
+    await page.locator('.btable__row--link').first().waitFor()
     await page.screenshot({ path: `${OUT}/v-${name}-home.png`, fullPage: name === 'mobile' })
     await page.goto(`${APP}/#/bounty/0`)
     await page.getByText('What the circuit must do').waitFor()
