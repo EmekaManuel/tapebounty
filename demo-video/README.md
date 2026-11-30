@@ -26,7 +26,8 @@ python3 pipeline/srt.py                       # 7. captions
 - Words: `pipeline/narration.json`. Scenes re-time themselves to the new recording.
 - Pauses: `PLAN` in `studio/src/timing.ts`. Visuals: `studio/src/scenes.tsx`. Camera and footage: `studio/src/kit.tsx`.
 - Review frames without rendering: `node pipeline/stills.mjs /tmp/out step=3`.
-- After a mainnet deployment, refilm against it and change the on-screen "local fork" notes in `scenes.tsx` and `kit.tsx`.
+- The film was shot before the November 30 security review. The flows look the same, but refilm before submitting. After
+  a mainnet deployment, refilm against it and change the on-screen "local fork" notes in `scenes.tsx` and `kit.tsx`.
 
 Raw footage (`assets/footage/*/*.jpg`, about 230 MB) is kept locally and not committed; `capture.mjs` recreates it.
 

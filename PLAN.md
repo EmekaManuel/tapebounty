@@ -228,7 +228,11 @@ A static Vite + React + viem/wagmi app with OKX Wallet first. It must be a pure 
 
 ---
 
-## 9. Ecosystem integration (state this explicitly in the submission)
+## 9. Ecosystem integration (historical plan, not a list of what is built)
+
+> **Do not copy this table into the submission.** As of Nov 30, DeWEB and TapeSend are not integrated, REF circuits are
+> rejected for security, and Hardline and ForgeOut have no integration. The README's table is accurate.
+
 
 | TapeOut feature | How we use it |
 |---|---|
@@ -282,7 +286,7 @@ A static Vite + React + viem/wagmi app with OKX Wallet first. It must be a pure 
 - **Target users and reach:** TapeOut and X Layer app builders who need logic anyone can audit, and circuit designers or EE students who want paid work. Reach builders through ecosystem channels and direct outreach to hackathon teams, and solvers through Hardline/ForgeOut and EE communities.
 - **Revenue:** a 5% fee on paid bounties, posting fees, NAND sales from our processor, and premium attestations and private bounties.
 - **Why users pay and stay:** requesters pay only for circuits proven correct on chain, with no hiring and no trust needed. Each new rule is a new bounty. Solvers earn money and build an on-chain record of wins.
-- **TapeOut features used:** see §9.
+- **TapeOut features used:** see the README, not §9.
 - **Contracts:** TapeBounty CPU circuits `0x…`, transistors `0x…`, BountyBoard `0x…`, plus example winning circuit IDs. *Fill these in after the day 3 deploy.*
 - **Access link:** the DeWEB URL plus a web mirror.
 

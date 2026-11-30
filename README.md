@@ -8,7 +8,7 @@
 
 [![Network](<https://img.shields.io/badge/Network-X_Layer_(196)-black>)](https://www.oklink.com/xlayer)
 [![Status](https://img.shields.io/badge/Status-Pre--mainnet-orange)](#deployment-status)
-[![Contract tests](https://img.shields.io/badge/Contract_tests-32_passing-success)](#tests)
+[![Contract tests](https://img.shields.io/badge/Contract_tests-48_passing-success)](#tests)
 [![Rewards](https://img.shields.io/badge/Rewards-OKB_%2B_BEM-blue)](#business-model)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636)](contracts/src)
@@ -118,7 +118,7 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 ## Why TapeOut on X Layer?
 
 1. **Verification is the product.** `eval()` is what releases the money. Without an on-chain circuit evaluator, TapeBounty could not exist.
-2. **Gate counts can't be faked.** `circuitInfo()` counts gates and state through nested `REF` circuits. This is covered by tests against the live contracts.
+2. **Gate counts can't be faked.** Circuits must be plain NAND, and `circuitInfo()` must agree with the netlist, element for element.
 3. **Checking everything is practical.** An eval costs about 33k gas plus 2.25k per gate, and large tables are checked across several transactions.
 4. **Solving uses the protocol.** Each submission seals a commitment, buys NAND transistors with BEM, tapes out a circuit and runs `eval()` on every case.
 
@@ -126,7 +126,7 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 | :--- | :--- |
 | `createCPU` | Our own processor, where solvers tape out by default |
 | NAND transistors and BEM | Gates for solutions, and BEM as a reward token |
-| `tapeout` | Every submission is a real circuit. Any registered processor is accepted |
+| `tapeout` | Every submission is a real, plain NAND circuit. Any processor running the reviewed TapeOut code is accepted |
 | `eval` | Decides every payout |
 | `circuitInfo`, `netlist`, `ownerOf`, `isCPU` | Size, memory, commitment, ownership and origin checks |
 | DeWEB | The app builds to static files with relative paths. Publishing is planned |
@@ -154,6 +154,7 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 ├── demo-video/    Demo film and the pipeline that builds it
 ├── docs/images/   README screenshots
 ├── brand/         README artwork
+├── SECURITY.md    Review findings and accepted risks
 └── LICENSE        MIT
 ```
 
@@ -231,7 +232,8 @@ npm run -s agent -- run 0 --agent "./my-agent.sh" --rounds 5
 
 In `run`, your agent proposes a circuit, the CPU searches for something smaller, and the best result is kept. On the local fork, the addresses are in `web/.env.local`.
 
-Nothing above sends a transaction. To compete, set `PRIVATE_KEY` and add `--submit` to `run`, or use:
+Nothing above sends a transaction. To compete, add `--submit` to `run`, or use the commands below. You are asked for
+your private key, hidden, only when something is sent:
 
 ```bash
 npm run -s agent -- submit 0 best-race-0.hex   # seal, wait, publish, reveal, verify, get paid
@@ -246,7 +248,7 @@ pair   = (voter_1 & voter_2) | (voter_3 & (voter_1 ^ voter_2))
 passes = (pair & (odd | voter_4 | voter_5)) | (odd & voter_4 & voter_5)
 ```
 
-> `PRIVATE_KEY` is removed from the agent's environment, and poster text is marked as untrusted. An agent with file or shell access should still run in a sandbox. Don't delete `.tapebounty/` before a submission finishes: it holds the secret needed to reveal your circuit.
+> `run` refuses to start while `PRIVATE_KEY` is set, because your agent could read it. For unattended use, set it only for `submit`. Poster text is marked as untrusted. An agent with file or shell access should still run in a sandbox. Don't delete `.tapebounty/` before a submission finishes: it holds the secret needed to reveal your circuit.
 
 ---
 
@@ -271,11 +273,11 @@ npm run contrast                              # WCAG AA text contrast, both them
 
 | Suite | Result | Covers |
 | :--- | :--- | :--- |
-| Contracts | 32 distinct tests passing | Payout accounting (fuzzed), copying, low-gas attacks, gate hiding through `REF`, refunds, target relaxation |
-| App and compiler | 18 passing | Compiler, netlist formats, packing, optimizer equivalence |
+| Contracts | 48 distinct tests passing | Randomized solvency, theft and copying attacks, fake processors, hostile tokens and payees, low-gas attacks, refunds, relaxation, the deploy script |
+| App and compiler | 30 passing | Compiler, netlist formats, packing, optimizer equivalence, hostile metadata |
 | End to end | 1 passing | A bounty from post to payout, on the fork |
 
-`forge test` reports 68 passes because several suites inherit and rerun the same tests.
+`forge test` reports 130 passes because several suites inherit and rerun the same tests.
 
 ---
 
@@ -283,18 +285,18 @@ npm run contrast                              # WCAG AA text contrast, both them
 
 You need a wallet with OKB for gas and at least 0.1 BEM for the TapeOut processor fee.
 
-1. Create `contracts/.env`, which Git ignores:
+1. Create an encrypted deployer wallet, and fund it. It becomes the owner of both contracts, so back it up:
 
    ```bash
-   PRIVATE_KEY=0x...
-   TREASURY=0x...       # optional, defaults to the deployer
+   cast wallet new ~/.foundry/keystores tapebounty
    ```
 
 2. Deploy the processor and both contracts. Leave out `--broadcast` to simulate first:
 
    ```bash
    cd contracts
-   forge script script/Deploy.s.sol --rpc-url xlayer --broadcast
+   TREASURY=0x... forge script script/Deploy.s.sol --rpc-url xlayer \
+     --account tapebounty --sender 0xYourDeployer --broadcast
    ```
 
 3. Put the printed addresses in `web/.env`:
@@ -315,12 +317,12 @@ You need a wallet with OKB for gas and at least 0.1 BEM for the TapeOut processo
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `PRIVATE_KEY` | required | Deployer, and owner of both contracts |
 | `TREASURY` | deployer | Receives platform fees |
-| `POSTING_FEE` | `0` | Anti-spam fee per post, in wei of OKB |
+| `POSTING_FEE` | `1000000000000000` | Anti-spam fee per post, in wei of OKB (0.001 OKB) |
 | `NAND_PRICE` | `10000` | Price per gate on our processor (0.0001 BEM) |
 | `USDT0` | unset | Also allow this reward token. Verify the address yourself first |
-| `SKIP_CPU` | `false` | Deploy without creating a processor |
+| `SKIP_CPU` | `false` | Reuse the processor in `CPU` instead of creating one |
+| `PRIVATE_KEY` | unset | Local forks only, instead of `--account` |
 
 ---
 
@@ -330,7 +332,7 @@ You need a wallet with OKB for gas and at least 0.1 BEM for the TapeOut processo
 | :--- | :--- | :--- | :--- |
 | Platform fee | 5% of what is paid out | Deducted from the reward | Built |
 | Gate sales | 0.0001 BEM per gate, plus TapeOut's 0.01 BEM fee per purchase | Solvers using our processor | Built |
-| Posting fee | Configurable, 0 by default | Posters | Built |
+| Posting fee | Configurable, 0.001 OKB by default | Posters | Built |
 | Private or featured bounties | To be decided | Posters | Planned |
 
 The contract caps the fee at 10% and locks it when a bounty is posted, so it can't be raised on live work.
@@ -345,12 +347,14 @@ The contract caps the fee at 10% and locks it when a bounty is posted, so it can
 
 ## Security and Limitations
 
-- **Unaudited.** Start with small rewards.
-- **TapeOut's contracts are upgradeable.** TapeBounty depends on their evaluator behaving as it does today.
+See [SECURITY.md](SECURITY.md) for the review findings and the full list of accepted risks.
+
+- **No independent audit.** Start with small rewards.
+- **TapeOut's factory is upgradeable.** Circuit evaluation is pinned to frozen code, so it can't fake a result, but it could stop new reveals.
 - **An unreachable race target locks the remaining reward** until the poster makes it easier, with one day's notice. Races can't be cancelled or withdrawn.
 - **Posters may compete in their own races** and so can win back part of their own reward.
 - **Simple rules are easy to answer.** The specification is public, so "First to solve" suits only simple needs. Record Race is for optimization.
-- **Up to 12 inputs and 64 outputs**, with a 24,575-byte answer table. Circuits must be combinational, with no memory.
+- **Up to 12 inputs and 64 outputs**, with a 24,575-byte answer table. Circuits must be plain NAND, with no memory and no references to other circuits.
 - **Copy protection depends on acting promptly.** After publishing, a race solver has the sealed wait (5 minutes to 1 day, set by the poster) to reveal and verify before a copier could.
 - **Wallets that can't receive ERC-1155 tokens** can't buy gates. This includes some EIP-7702 smart accounts.
 
