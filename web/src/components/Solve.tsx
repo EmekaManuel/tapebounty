@@ -232,8 +232,10 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
   const failSentence = () => {
     const x = check.bad!
     const expected = rowValue(table, x, bounty.nOut)
-    const conds = names.inputLabels.map((l, i) => `${l} ${t.common.inputsAnswer === t.common.inputsAnswer ? '' : ''}${(x >> i) & 1 ? t.common.yes : t.common.no}`).join(', ')
-    const exp = names.outputLabels.map((l, k) => `${l} = ${(expected >> BigInt(k)) & 1n ? t.common.yes : t.common.no}`).join(', ')
+    const yn = (on: boolean) => (on ? t.common.yes : t.common.no)
+    const condSep = lang === 'zh' ? '为' : ' is '
+    const conds = names.inputLabels.map((l, i) => `${l}${condSep}${yn(((x >> i) & 1) === 1)}`).join(lang === 'zh' ? '，' : ', ')
+    const exp = names.outputLabels.map((l, k) => `${l} = ${yn(((expected >> BigInt(k)) & 1n) === 1n)}`).join(lang === 'zh' ? '，' : ', ')
     return s_.failSentence(conds, exp)
   }
 
@@ -320,7 +322,7 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
                 <div className="stack gap-2 t-small">
                   <span className="t-label">{s_.costsLabel}</span>
                   <div className="cluster between"><span className="t-muted">{check.gates} <Term k="gate">{s_.gatesWord}</Term></span><span>{formatUnits(bemCost, 8)} <Term k="bem">BEM</Term></span></div>
-                  <div className="cluster between"><span className="t-muted"><Term k="tapeout" /> {s_.publishingWord}</span><span>{formatEther(costs.tapeoutFee)} OKB</span></div>
+                  <div className="cluster between"><span className="t-muted"><Term k="tapeout" /></span><span>{formatEther(costs.tapeoutFee)} OKB</span></div>
                   <div className="cluster between"><span className="t-muted">{s_.networkFees}</span><span>{s_.shownInWallet}</span></div>
                 </div>
               </Card>
@@ -398,5 +400,3 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
     </Card>
   )
 }
-
-void (null as unknown as Dict)

@@ -332,7 +332,6 @@ export type Dict = {
     overCap: (max: number) => string
     costsLabel: string
     gatesWord: string
-    publishingWord: string
     networkFees: string
     shownInWallet: string
     connectToSubmit: string
@@ -947,7 +946,6 @@ const en: Dict = {
     overCap: (max) => `. That’s over this bounty’s limit of ${max}`,
     costsLabel: 'What submitting costs',
     gatesWord: 'gates',
-    publishingWord: 'the circuit',
     networkFees: 'Network fees',
     shownInWallet: 'shown in your wallet',
     connectToSubmit: 'Connect wallet to submit',
@@ -1731,7 +1729,6 @@ const zh: Dict = {
     overCap: (max) => `，超出了这个悬赏 ${max} 个门的上限`,
     costsLabel: '提交的费用',
     gatesWord: '门',
-    publishingWord: '电路',
     networkFees: '网络费用',
     shownInWallet: '显示在你的钱包中',
     connectToSubmit: '连接钱包以提交',

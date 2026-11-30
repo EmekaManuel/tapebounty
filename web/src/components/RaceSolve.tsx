@@ -11,11 +11,14 @@ import { send } from '../lib/tx'
 import { useTxFlow, type TxTask } from '../lib/txflow'
 import { useWallet } from '../lib/wallet'
 import { duration, formatAmount } from './ui'
+import { useT } from '../i18n/context'
 
 type Saved = { src: string; netlist?: Hex; salt?: Hex; entry?: number; committedAt?: number; circuitId?: string }
 const keyOf = (id: number, a: string) => `tb:race:${config.race}:${id}:${a.toLowerCase()}`
 
 export function RaceSolve({ race, table, now, onChange }: { race: Race; table: Uint8Array; now: number; onChange: () => void }) {
+  const t = useT()
+  const rs = t.raceSolve
   const { wallet, account, connect } = useWallet()
   const tx = useTxFlow()
   const names = useMemo(() => namesOf(race), [race])
@@ -45,12 +48,12 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
       const els = parseSolution(saved.src, race.nIn, race.nOut, { inputs: names.inputs, outputs: names.outputs })
       validate(els, race.nIn, race.nOut)
       const st = stats(els)
-      if (st.latch || st.ref) return { error: 'Use NAND gates only. REF and LATCH aren’t supported here.' }
+      if (st.latch || st.ref) return { error: rs.errRefLatch }
       return { gates: st.nand, hex: encode(els), bad: firstMismatch(els, table, race.nIn, race.nOut) }
     } catch (e) {
       return { error: (e as Error).message }
     }
-  }, [saved.src, race.nIn, race.nOut, names, table])
+  }, [saved.src, race.nIn, race.nOut, names, table, rs.errRefLatch])
 
   const ok = check && check.bad === -1 && check.gates! < race.record
   useEffect(() => {
@@ -62,9 +65,9 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
     if (!wallet || !account) return connect()
     const st = { ...saved, netlist: check!.hex!, salt: toHex(crypto.getRandomValues(new Uint8Array(32))) }
     persist(st) // the salt is saved before anything is sent
-    await tx.run('Reserving your improvement', [
+    await tx.run(rs.reserving, [
       {
-        label: 'Seal your circuit’s fingerprint',
+        label: rs.taskSeal,
         run: async (stage) => {
           const hash = keccak256(
             encodeAbiParameters(
@@ -77,7 +80,7 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
           persist({ ...st, entry, committedAt: now })
         },
       },
-    ], { title: 'Sealed', body: `Wait ${duration(race.minAge)} before publishing. That head start is what stops anyone copying you.` })
+    ], { title: rs.sealedTitle, body: rs.sealedBody(duration(race.minAge)) })
     onChange()
   }
 
@@ -89,9 +92,9 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
     const tasks: TxTask[] = []
     if (e.status === RaceStatus.COMMITTED) {
       if (!st.circuitId) {
-        tasks.push({ label: `Buy ${gates} gates`, run: (s) => buyGates(wallet, account, BigInt(gates), s) })
+        tasks.push({ label: rs.taskBuyGates(gates), run: (s) => buyGates(wallet, account, BigInt(gates), s) })
         tasks.push({
-          label: 'Publish your circuit on TapeOut',
+          label: rs.taskPublish,
           run: async (s) => {
             st.circuitId = await tapeOut(wallet, st.netlist!, race.nIn, race.nOut, s)
             persist(st)
@@ -99,21 +102,21 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
         })
       }
       tasks.push({
-        label: 'Reveal it',
+        label: rs.taskReveal,
         run: (s) => send(wallet, { address: config.race, abi: recordRaceAbi, functionName: 'reveal', args: [BigInt(race.id), BigInt(st.entry!), config.cpu, BigInt(st.circuitId!), st.salt!] }, s),
       })
     }
     const chunk = rowsPerChunk(gates, rows)
     for (let a = e.checkedUpTo; a < rows; a += chunk)
       tasks.push({
-        label: rows <= chunk ? `Check all ${rows} cases` : `Check cases ${a + 1}–${Math.min(rows, a + chunk)}`,
+        label: rows <= chunk ? rs.taskCheckAll(rows) : rs.taskCheckRange(a + 1, Math.min(rows, a + chunk)),
         run: async (s) => {
           const r = await send(wallet, { address: config.race, abi: recordRaceAbi, functionName: 'verifyChunk', args: [BigInt(race.id), BigInt(st.entry!), chunk], gas: config.verifyGasTarget + 5_000_000n }, s)
-          if (parseEventLogs({ abi: recordRaceAbi, eventName: 'Invalid', logs: r.logs }).length) throw new Error('A case gave the wrong answer, so this entry failed.')
-          if (parseEventLogs({ abi: recordRaceAbi, eventName: 'Stale', logs: r.logs }).length) throw new Error('Someone set a smaller record first, so this entry earns nothing. Start over to beat the new record.')
+          if (parseEventLogs({ abi: recordRaceAbi, eventName: 'Invalid', logs: r.logs }).length) throw new Error(rs.errCaseWrong)
+          if (parseEventLogs({ abi: recordRaceAbi, eventName: 'Stale', logs: r.logs }).length) throw new Error(rs.errStale)
         },
       })
-    const done = await tx.run('Claiming the record', tasks, { title: 'New record', body: 'Your circuit passed every case and the reward for the gates you saved has been paid.' })
+    const done = await tx.run(rs.claiming, tasks, { title: rs.newRecordTitle, body: rs.newRecordBody })
     if (done) reset()
     onChange()
   }
@@ -127,43 +130,43 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
     <Card>
       <div className="stack gap-5" id="solve">
         <div className="cluster between">
-          <h2 className="t-h3">Beat the record</h2>
-          {reserved && <Button variant="ghost" size="sm" onClick={reset}>Start over</Button>}
+          <h2 className="t-h3">{rs.heading}</h2>
+          {reserved && <Button variant="ghost" size="sm" onClick={reset}>{rs.startOver}</Button>}
         </div>
         {!reserved ? (
           <>
             <div className="var-chips">
-              <span className="t-caption">Inputs:</span>
+              <span className="t-caption">{rs.inputsLabel}</span>
               {names.inputs.map((n) => <code key={n} className="chip">{n}</code>)}
-              <span className="t-caption">Answers:</span>
+              <span className="t-caption">{rs.answersLabel}</span>
               {names.outputs.map((n) => <code key={n} className="chip chip--accent">{n}</code>)}
             </div>
-            <Field label="Your circuit" hint={<>Rules with <strong>and</strong>, <strong>or</strong>, <strong>xor</strong>, <strong>not</strong>, a gate list, or netlist hex. Tested as you type; nothing is sent.</>} htmlFor="race-answer">
+            <Field label={rs.circuitLabel} hint={rs.circuitHint} htmlFor="race-answer">
               <textarea id="race-answer" className="ds-textarea ds-textarea--code" rows={8} spellCheck={false} value={saved.src} onChange={(e) => persist({ src: e.target.value })} placeholder={names.outputs.map((o) => `${o} = …`).join('\n')} />
             </Field>
             {!check ? (
-              <Callout tone="info">Write a circuit under {race.record} gates that passes all {rows} cases.</Callout>
+              <Callout tone="info">{rs.writeUnder(race.record, rows)}</Callout>
             ) : check.error ? (
-              <Callout tone="danger" title="This doesn’t work yet">{check.error}</Callout>
+              <Callout tone="danger" title={rs.errorTitle}>{check.error}</Callout>
             ) : check.bad !== -1 ? (
-              <Callout tone="danger">Case {check.bad! + 1} of {rows} is wrong.</Callout>
+              <Callout tone="danger">{rs.caseWrong(check.bad! + 1, rows)}</Callout>
             ) : !ok ? (
-              <Callout tone="warning">Correct, but {check.gates} gates doesn’t beat the record of {race.record}.</Callout>
+              <Callout tone="warning">{rs.notBeating(check.gates!, race.record)}</Callout>
             ) : (
-              <Callout tone="success" title={`Correct with ${check.gates} gates`}>
-                Saves {race.record - check.gates!} gates{amt && <>. Pays <strong>{amt.n} {amt.symbol}</strong> at the current record</>}.
+              <Callout tone="success" title={rs.correctWith(check.gates!)}>
+                {rs.saves(race.record - check.gates!)}{amt && rs.paysAt(`${amt.n} ${amt.symbol}`)}.
               </Callout>
             )}
             <Button size="lg" block disabled={!!account && !ok} onClick={() => reserve()}>
-              {account ? 'Seal this circuit' : 'Connect wallet to compete'}
+              {account ? rs.sealCircuit : rs.connectToCompete}
             </Button>
           </>
         ) : (
           <>
-            <Callout tone="info" title={now < opens ? `Publish in ${duration(opens - now)}` : 'Ready to publish'}>
-              Your circuit is sealed. Once you publish it becomes public, so finish every step promptly: you have a {duration(race.minAge)} head start on anyone copying it.
+            <Callout tone="info" title={now < opens ? rs.publishIn(duration(opens - now)) : rs.readyToPublish}>
+              {rs.sealedNotice(duration(race.minAge))}
             </Callout>
-            <Button size="lg" block disabled={now < opens} onClick={publish}>Publish, reveal and get paid</Button>
+            <Button size="lg" block disabled={now < opens} onClick={publish}>{rs.publishButton}</Button>
           </>
         )}
       </div>
