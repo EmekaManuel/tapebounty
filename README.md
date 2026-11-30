@@ -10,6 +10,7 @@
 [![Status](https://img.shields.io/badge/Status-Pre--mainnet-orange)](#deployment-status)
 [![Contract tests](https://img.shields.io/badge/Contract_tests-32_passing-success)](#tests)
 [![Rewards](https://img.shields.io/badge/Rewards-OKB_%2B_BEM-blue)](#business-model)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636)](contracts/src)
 
 <br/>
@@ -152,7 +153,8 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 ├── scripts/       One-command local fork of X Layer mainnet
 ├── demo-video/    Demo film and the pipeline that builds it
 ├── docs/images/   README screenshots
-└── brand/         README artwork
+├── brand/         README artwork
+└── LICENSE        MIT
 ```
 
 ### Deployment Status
@@ -375,9 +377,15 @@ The contract caps the fee at 10% and locks it when a bounty is posted, so it can
 4. After changing a contract, run `forge build` in `contracts/` and `npm run abi` in `web/`.
 5. Follow [web/DESIGN.md](web/DESIGN.md) for interface changes, then open a pull request.
 
+## Team
+
+- **[Emeka Manuel](https://github.com/EmekaManuel):** Lead Systems & Smart Contract Engineer.
+
 ## License
 
-The Solidity sources carry the MIT SPDX identifier. A license for the rest of the repository has not been published yet. Bundled fonts (Geist, Geist Mono and Instrument Serif) are under the SIL Open Font License.
+TapeBounty's code is released under the [MIT License](LICENSE). Third-party materials keep their own terms: the fonts
+(Geist, Geist Mono and Instrument Serif) are under the SIL Open Font License, and the demo film's generated narration
+and music, and the Remotion tool that renders it, are not covered by the MIT license.
 
 ---
 
