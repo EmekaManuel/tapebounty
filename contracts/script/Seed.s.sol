@@ -3,6 +3,11 @@ pragma solidity ^0.8.24;
 
 import {Script, console2} from "forge-std/Script.sol";
 import {BountyBoard} from "../src/BountyBoard.sol";
+import {RecordRace} from "../src/RecordRace.sol";
+
+interface IERC20 {
+    function approve(address, uint256) external returns (bool);
+}
 
 /// Seeds demo bounties. Env: PRIVATE_KEY, BOARD, REWARD (wei, default 0.01 OKB)
 contract Seed is Script {
@@ -22,6 +27,17 @@ contract Seed is Script {
         _post(board, reward * 2, fee, BountyBoard.Win.FIRST_VALID, 8, 5, _add4(), 48 hours,
             unicode"4-bit adder with carry", unicode"a = i0..i3, b = i4..i7. Output a + b as 5 bits.",
             "(x & 15) + (x >> 4)", "a = i0..i3, b = i4..i7", "sum o0..o4");
+        address raceAddr = vm.envOr("RACE", address(0));
+        if (raceAddr != address(0)) {
+            IERC20 bem = IERC20(0x60e62Efa9405d6873C5deaBD4E6CC91c25363952);
+            bem.approve(raceAddr, 10e8);
+            string memory j = '{"title":"Shrink the 4-bit adder","description":"Add two 4-bit numbers. Every smaller circuit is paid for the gates it saves.","inputLabels":["a0","a1","a2","a3","b0","b1","b2","b3"],"outputLabels":["s0","s1","s2","s3","carry"],"spec":{"kind":"js","source":"(x & 15) + (x >> 4)"}}';
+            RecordRace(raceAddr).createRace{value: RecordRace(raceAddr).postingFee()}(
+                RecordRace.Params(0x60e62Efa9405d6873C5deaBD4E6CC91c25363952, 10e8, 8, 5, 80, 33, 5 minutes,
+                    string.concat("data:application/json;base64,", vm.toBase64(bytes(j)))),
+                _add4()
+            );
+        }
         vm.stopBroadcast();
     }
 

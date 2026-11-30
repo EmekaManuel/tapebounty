@@ -34,14 +34,16 @@ cd "$ROOT/contracts"
 OUT=$(PRIVATE_KEY=$PK0 forge script script/Deploy.s.sol --rpc-url $RPC --broadcast 2>&1)
 CPU=$(echo "$OUT" | awk '/CPU circuits/ {print $NF}')
 BOARD=$(echo "$OUT" | awk '/BountyBoard / {print $NF}')
+RACE=$(echo "$OUT" | awk '/RecordRace / {print $NF}')
 [ -n "$BOARD" ] || { echo "$OUT"; exit 1; }
 echo "CPU $CPU  BOARD $BOARD"
 
-PRIVATE_KEY=$PK0 BOARD=$BOARD forge script script/Seed.s.sol --rpc-url $RPC --broadcast 2>&1 | grep "bounty" || true
+PRIVATE_KEY=$PK0 BOARD=$BOARD RACE=$RACE forge script script/Seed.s.sol --rpc-url $RPC --broadcast 2>&1 | grep "bounty" || true
 
 cat > "$ROOT/web/.env.local" <<ENV
 VITE_CHAIN=local
 VITE_BOARD_ADDRESS=$BOARD
+VITE_RACE_ADDRESS=$RACE
 VITE_CPU_ADDRESS=$CPU
 ENV
 echo "wrote web/.env.local. Run: cd web && npm run dev"

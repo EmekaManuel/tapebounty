@@ -4,13 +4,14 @@ pragma solidity ^0.8.24;
 import {Script, console2} from "forge-std/Script.sol";
 import {ITapeOutFactory} from "../src/interfaces/ITapeOut.sol";
 import {BountyBoard} from "../src/BountyBoard.sol";
+import {RecordRace} from "../src/RecordRace.sol";
 
 interface IERC20 {
     function approve(address, uint256) external returns (bool);
     function balanceOf(address) external view returns (uint256);
 }
 
-/// Deploys the "TapeBounty CPU" (a TapeOut processor) and the BountyBoard on X Layer.
+/// Deploys the "TapeBounty CPU" (a TapeOut processor), BountyBoard and RecordRace on X Layer.
 ///
 /// Env:
 ///   PRIVATE_KEY      deployer key (needs OKB for gas and >= 0.1 BEM for the CPU deploy fee)
@@ -51,6 +52,15 @@ contract Deploy is Script {
 
         BountyBoard board = new BountyBoard(FACTORY, treasury, postingFee);
         console2.log("BountyBoard    ", address(board));
+        RecordRace race = new RecordRace(FACTORY, treasury, postingFee);
+        console2.log("RecordRace     ", address(race));
+        board.setTokenAllowed(address(BEM), true);
+        race.setTokenAllowed(address(BEM), true);
+        address usdt0 = vm.envOr("USDT0", address(0)); // only if set: verify the address yourself first
+        if (usdt0 != address(0)) {
+            board.setTokenAllowed(usdt0, true);
+            race.setTokenAllowed(usdt0, true);
+        }
 
         vm.stopBroadcast();
     }

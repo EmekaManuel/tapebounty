@@ -12,12 +12,14 @@ export const chain = local
 
 export const config = {
   board: (env.VITE_BOARD_ADDRESS ?? '0x0000000000000000000000000000000000000000') as Address,
+  race: (env.VITE_RACE_ADDRESS ?? '0x0000000000000000000000000000000000000000') as Address,
   /** Our TapeOut processor ("TapeBounty CPU"), where solvers tape out by default. */
   cpu: (env.VITE_CPU_ADDRESS ?? '0x0000000000000000000000000000000000000000') as Address,
   bem: '0x60e62Efa9405d6873C5deaBD4E6CC91c25363952' as Address,
   /** Known reward tokens. OKB is native (address 0). */
   tokens: [
     { address: '0x0000000000000000000000000000000000000000' as Address, symbol: 'OKB', decimals: 18 },
+    { address: '0x60e62Efa9405d6873C5deaBD4E6CC91c25363952' as Address, symbol: 'BEM', decimals: 8 },
     ...(env.VITE_USDT0_ADDRESS ? [{ address: env.VITE_USDT0_ADDRESS as Address, symbol: 'USD₮0', decimals: 6 }] : []),
   ],
   explorer: 'https://www.oklink.com/xlayer',

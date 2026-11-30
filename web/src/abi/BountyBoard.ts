@@ -4,17 +4,17 @@ export const bountyBoardAbi = [
     "type": "constructor",
     "inputs": [
       {
-        "name": "factory_",
+        "name": "f",
         "type": "address",
         "internalType": "contract ITapeOutFactory"
       },
       {
-        "name": "treasury_",
+        "name": "t",
         "type": "address",
         "internalType": "address"
       },
       {
-        "name": "postingFee_",
+        "name": "fee",
         "type": "uint256",
         "internalType": "uint256"
       }
