@@ -83,7 +83,7 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
       validate(els, bounty.nIn, bounty.nOut)
       const st = stats(els)
       if (st.latch) return { error: 'Bounty answers can’t use memory (LATCH) gates.' }
-      if (st.ref) return { els, gates: st.nand, hex: encode(els), bad: -2 }
+      if (st.ref) return { error: 'Use NAND gates only. References to other circuits aren’t allowed, because they can be used to steal answers.' }
       return { els, gates: st.nand, hex: encode(els), bad: firstMismatch(els, table, bounty.nIn, bounty.nOut) }
     } catch (e) {
       return { error: (e as Error).message }
@@ -91,7 +91,7 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.src, saved.netlist, saved.existing, table, bounty.nIn, bounty.nOut])
 
-  const passes = check.bad === -1 || check.bad === -2
+  const passes = check.bad === -1
   const overCap = bounty.maxGates > 0 && (check.gates ?? 0) > bounty.maxGates
   const gates = BigInt(check.gates ?? 0)
   const bemCost = costs ? gates * costs.mintPrice + costs.protocolFee : undefined
@@ -301,8 +301,6 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
               <Callout tone="info">Start typing. Your answer is tested against all {rows.toLocaleString()} cases as you go.</Callout>
             ) : check.error ? (
               <Callout tone="danger" title="This doesn’t work yet">{check.error}</Callout>
-            ) : check.bad === -2 ? (
-              <Callout tone="warning">This circuit reuses other circuits, so it can only be checked on chain.</Callout>
             ) : check.bad !== undefined && check.bad >= 0 ? (
               <Callout tone="danger" title={`Case ${check.bad + 1} of ${rows} is wrong`}>
                 {failSentence()}

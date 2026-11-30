@@ -2,7 +2,7 @@ import { parseEventLogs, type Address, type Hex, type WalletClient } from 'viem'
 import { recordRaceAbi } from '../abi/RecordRace'
 import { circuitsAbi, erc20Abi, transistorsAbi } from '../abi/tapeout'
 import { config, ZERO } from '../config'
-import { decodeMeta, fetchBounties, fetchSubmissions } from './board'
+import { LIST_LIMIT, decodeMeta, fetchBounties, fetchSubmissions } from './board'
 import { send, type TxStage } from './tx'
 import { publicClient } from './wallet'
 
@@ -18,9 +18,9 @@ export type Race = Awaited<ReturnType<typeof fetchRace>>
 export async function fetchRaces(): Promise<Race[]> {
   if (config.race === ZERO) return []
   const n = Number(await publicClient.readContract({ ...race, functionName: 'raceCount' }))
-  return Promise.all(Array.from({ length: n }, (_, i) => fetchRace(n - 1 - i)))
+  return Promise.all(Array.from({ length: Math.min(n, LIST_LIMIT) }, (_, i) => fetchRace(n - 1 - i)))
 }
-export const fetchEntries = (id: number) => publicClient.readContract({ ...race, functionName: 'getEntries', args: [BigInt(id)] })
+export const fetchEntry = (id: number, i: number) => publicClient.readContract({ ...race, functionName: 'getEntry', args: [BigInt(id), BigInt(i)] })
 export const fetchRecords = (id: number) => publicClient.readContract({ ...race, functionName: 'getRecords', args: [BigInt(id)] })
 export const fetchRaceTable = (id: number) => publicClient.readContract({ ...race, functionName: 'getTable', args: [BigInt(id)] })
 export const fetchQuote = (id: number, gates: number) => publicClient.readContract({ ...race, functionName: 'quote', args: [BigInt(id), gates] })

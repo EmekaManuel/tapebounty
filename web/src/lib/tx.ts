@@ -60,6 +60,9 @@ const FRIENDLY: Record<string, string> = {
   NotAnImprovement: 'Someone already set a record at least this small. Beat the new record to earn.',
   AlreadySolved: 'This race has been solved.',
   TokenNotAllowed: 'This token can’t be used for rewards.',
+  NotPlainNand: 'Only plain NAND circuits are accepted.',
+  NotCpu: 'That circuit isn’t on a supported TapeOut processor.',
+  MoreGas: 'This needs a higher gas limit. Please try again.',
   ERC1155InvalidReceiver: 'Your wallet can’t receive TapeOut gates. Try a regular (non-smart) wallet account.',
 }
 

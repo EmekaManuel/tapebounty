@@ -5,7 +5,7 @@ import { config } from '../config'
 import { Button, Callout, Card, Field } from '../design'
 import { namesOf, rowsPerChunk } from '../lib/board'
 import { encode, parseSolution, stats, validate } from '../lib/netlist'
-import { buyGates, fetchEntries, fetchQuote, RaceStatus, tapeOut, type Race } from '../lib/race'
+import { buyGates, fetchEntry, fetchQuote, RaceStatus, tapeOut, type Race } from '../lib/race'
 import { firstMismatch } from '../lib/table'
 import { send } from '../lib/tx'
 import { useTxFlow, type TxTask } from '../lib/txflow'
@@ -84,7 +84,7 @@ export function RaceSolve({ race, table, now, onChange }: { race: Race; table: U
   async function publish() {
     if (!wallet || !account || saved.entry === undefined) return connect()
     const st = { ...saved }
-    const e = (await fetchEntries(race.id))[st.entry!]
+    const e = await fetchEntry(race.id, st.entry!)
     const gates = stats(parseSolution(st.netlist!, race.nIn, race.nOut)).nand
     const tasks: TxTask[] = []
     if (e.status === RaceStatus.COMMITTED) {

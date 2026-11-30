@@ -10,6 +10,7 @@ import { createPublicClient, createWalletClient, defineChain, encodeAbiParameter
 import { privateKeyToAccount } from 'viem/accounts'
 import { recordRaceAbi as abi } from '../src/abi/RecordRace.ts'
 import { circuitsAbi, erc20Abi, transistorsAbi } from '../src/abi/tapeout.ts'
+import { decodeMeta } from '../src/lib/meta.ts'
 import { decode, encode, parseSolution, stats, toIdentifier, validate, type Element } from '../src/lib/netlist.ts'
 import { optimize } from '../src/lib/optimize.ts'
 import { firstMismatch, rowValue } from '../src/lib/table.ts'
@@ -27,7 +28,8 @@ const HELP = `TapeBounty Record race CLI
                                     loop: your agent proposes, this CPU optimizes, the best is kept.
                                     The command gets a JSON prompt on stdin and prints a solution.
 
-Env: RACE, CPU (contract addresses), RPC_URL (default https://rpc.xlayer.tech), PRIVATE_KEY (submit only)`
+Env: RACE, CPU (contract addresses), RPC_URL (default https://rpc.xlayer.tech), PRIVATE_KEY (optional:
+     leave it unset and you are asked for it, hidden, only when something is sent)`
 
 const [cmd, idArg, ...rest] = process.argv.slice(2)
 const opt = (n: string, d?: string) => (rest.includes(`--${n}`) ? rest[rest.indexOf(`--${n}`) + 1] : d)
@@ -49,12 +51,28 @@ const call = (f: string, ...a: unknown[]) => read(f as never, a)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const BEM = '0x60e62Efa9405d6873C5deaBD4E6CC91c25363952' as Address
 
-function metaOf(uri: string): any {
-  try {
-    return JSON.parse(Buffer.from(uri.split(',')[1], 'base64').toString())
-  } catch {
-    return {}
-  }
+const metaOf = decodeMeta
+/** Asked for only when needed, after any agent has exited: a process's environment is readable by other programs. */
+function askKey(): Promise<Hex> {
+  if (process.env.PRIVATE_KEY) return Promise.resolve(process.env.PRIVATE_KEY as Hex)
+  if (!process.stdin.isTTY) die('Set PRIVATE_KEY, or run this in a terminal to be asked for it.')
+  process.stderr.write('Private key (hidden): ')
+  return new Promise((ok) => {
+    let s = ''
+    process.stdin.setRawMode(true).resume().setEncoding('utf8')
+    const on = (d: string) => {
+      for (const ch of d) {
+        if (ch === '\u0003') process.exit(130)
+        if (ch === '\r' || ch === '\n') {
+          process.stdin.setRawMode(false).pause().off('data', on)
+          process.stderr.write('\n')
+          return ok((s.startsWith('0x') ? s : `0x${s}`) as Hex)
+        }
+        s = ch === '\u007f' ? s.slice(0, -1) : s + ch
+      }
+    }
+    process.stdin.on('data', on)
+  })
 }
 const money = async (token: Address, v: bigint) =>
   BigInt(token) === 0n
@@ -106,7 +124,7 @@ const stateFile = (who: string) => `${DIR}/${race.toLowerCase()}-${id}-${who.toL
 type State = { netlist: Hex; salt: Hex; entry?: number; circuitId?: string; done?: boolean }
 
 async function submit(els?: Element[]) {
-  const key = env('PRIVATE_KEY') as Hex
+  const key = await askKey()
   const cpu = env('CPU') as Address
   const account = privateKeyToAccount(key)
   const chain = defineChain({ id: await pub.getChainId(), name: 'X Layer', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: { default: { http: [rpc] } } })
@@ -132,7 +150,7 @@ async function submit(els?: Element[]) {
   let st: State
   if (els) {
     if (old && !old.done) {
-      const e = old.entry === undefined ? undefined : (await call('getEntries', id))[old.entry]
+      const e = old.entry === undefined ? undefined : await call('getEntry', id, BigInt(old.entry))
       // 1 committed, 2 revealed: unfinished and still able to win
       if (!r.solved && (!e || e.status <= 2) && decode(old.netlist).length < r.record) throw new Error('An earlier submission is unfinished. Run "resume" first.')
     }
@@ -144,8 +162,13 @@ async function submit(els?: Element[]) {
   if (st.entry === undefined) {
     const hash = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }, { type: 'address' }, { type: 'bytes32' }, { type: 'bytes32' }], [race, id, account.address, keccak256(st.netlist), st.salt]))
     // A crash after sending but before saving must not commit twice.
-    const entries = await call('getEntries', id)
-    const found = entries.findIndex((e: any) => e.commitHash === hash)
+    let found = -1
+    const count = Number(await call('entryCount', id))
+    for (let end = count; end > 0 && found < 0 && count - end < 2000; end -= 200) {
+      const start = Math.max(0, end - 200)
+      const k = (await call('getEntriesPage', id, BigInt(start), BigInt(end - start))).findIndex((e: any) => e.commitHash === hash)
+      if (k >= 0) found = start + k
+    }
     if (found >= 0) st.entry = found
     else {
       const rc = await tx({ address: race, abi, functionName: 'commit', args: [id, hash] })
@@ -154,7 +177,7 @@ async function submit(els?: Element[]) {
     save(st)
     console.log(`sealed as entry #${st.entry}`)
   }
-  let e = (await call('getEntries', id))[st.entry!]
+  let e = await call('getEntry', id, BigInt(st.entry!))
   const opens = Number(e.committedAt) + Number(r.minAge)
   for (;;) {
     const left = opens - Number((await pub.getBlock()).timestamp)
@@ -186,7 +209,7 @@ async function submit(els?: Element[]) {
     console.log('revealed')
   }
   const chunk = Math.max(1, Math.floor(25_000_000 / (45_000 + 2_500 * gates)))
-  while ((e = (await call('getEntries', id))[st.entry!]).status === 2) {
+  while ((e = await call('getEntry', id, BigInt(st.entry!))).status === 2) {
     await tx({ address: race, abi, functionName: 'verifyChunk', args: [id, BigInt(st.entry!), chunk], gas: 30_000_000n })
     console.log('checked a batch')
   }
@@ -220,7 +243,7 @@ async function main() {
     for (let i = 0; i < n; i++) {
       const r = await call('getRace', BigInt(i))
       // Strip control characters: titles are written by strangers and printed to your terminal.
-      const title = String(metaOf(r.metadataURI).title ?? '').replace(/[\x00-\x1f\x7f-\x9f]/g, '').slice(0, 60)
+      const title = metaOf(r.metadataURI).title.replace(/\s+/g, ' ').slice(0, 60)
       console.log(`#${i}  ${r.solved ? 'solved' : 'open  '}  ${r.startGates} start, ${r.record} record, ${r.target} target  ${await money(r.token, r.reward - r.paidOut)} left  ${title}`)
     }
     return
@@ -231,6 +254,8 @@ async function main() {
   if (cmd === 'run') {
     const agent = opt('agent')
     if (!agent) die('--agent "<command>" is required')
+    if (process.env.PRIVATE_KEY && !rest.includes('--allow-key-in-env'))
+      die('PRIVATE_KEY is set, and your agent could read it from this process. Unset it: you will be asked for it after the agent finishes. (Override: --allow-key-in-env)')
     let best = await recordEls()
     const limit = () => Math.min(best?.length ?? Infinity, l.r.record)
     for (let i = 1; i <= Number(opt('rounds', '5')) && limit() > l.r.target; i++) {

@@ -11,6 +11,7 @@ import { Home } from './pages/Home'
 import { HowItWorks } from './pages/HowItWorks'
 import { Post } from './pages/Post'
 import { BountyPage } from './pages/BountyPage'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { RacePage } from './pages/RacePage'
 import { Leaderboard } from './pages/Leaderboard'
 import { ClaimBanner } from './components/ClaimBanner'
@@ -132,6 +133,7 @@ function Shell() {
       <NetworkBanner />
       <ClaimBanner />
       <main id="main">
+        <ErrorBoundary key={pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/post" element={<Post />} />
@@ -142,6 +144,7 @@ function Shell() {
           <Route path="/design" element={<DesignSystem />} />
           <Route path="*" element={<Home />} />
         </Routes>
+        </ErrorBoundary>
       </main>
       <footer className="app-footer">
         <div className="container app-footer__inner">

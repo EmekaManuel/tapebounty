@@ -4,6 +4,12 @@ import { circuitsAbi } from '../abi/tapeout'
 import { config } from '../config'
 import { publicClient } from './wallet'
 import { toIdentifier } from './netlist'
+import { decodeMeta, type BountyMeta } from './meta'
+
+export { decodeMeta, type BountyMeta }
+
+/** Anyone can post, so lists read only the newest few. */
+export const LIST_LIMIT = 60
 
 export const WIN = ['First working answer wins', 'Smallest circuit wins'] as const
 export const WIN_SHORT = ['First to solve', 'Smallest wins'] as const
@@ -43,19 +49,6 @@ export type Submission = {
   checkedUpTo: number
 }
 
-export type BountyMeta = {
-  title: string
-  description: string
-  /** Human labels for each input / output, in order (input 0 first). */
-  inputLabels?: string[]
-  outputLabels?: string[]
-  /** How the requester defined the spec, so solvers can read it. */
-  spec?: { kind: 'table' | 'rule' | 'js' | 'grid' | 'circuit'; source: string }
-  /** Legacy free-text descriptions (v1). */
-  inputs?: string
-  outputs?: string
-}
-
 /** Input/output labels and the identifiers solvers can use in rules. */
 export function namesOf(b: Pick<Bounty, 'nIn' | 'nOut' | 'meta'>) {
   const inputLabels = Array.from({ length: b.nIn }, (_, i) => b.meta.inputLabels?.[i] || `Input ${i + 1}`)
@@ -74,18 +67,6 @@ export function encodeMeta(m: BountyMeta): string {
   let bin = ''
   bytes.forEach((b) => (bin += String.fromCharCode(b)))
   return `data:application/json;base64,${btoa(bin)}`
-}
-
-export function decodeMeta(uri: string): BountyMeta {
-  try {
-    const m = /^data:application\/json;base64,(.*)$/.exec(uri)
-    if (!m) return { title: uri || 'Untitled bounty', description: '' }
-    const bin = atob(m[1])
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
-    return JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    return { title: 'Untitled bounty', description: '' }
-  }
 }
 
 // ------------------------------------------------------------------ reads
@@ -115,12 +96,12 @@ export async function fetchBounty(id: number): Promise<Bounty> {
 
 export async function fetchBounties(): Promise<Bounty[]> {
   const n = Number(await publicClient.readContract({ ...board, functionName: 'bountyCount' }))
-  const ids = Array.from({ length: n }, (_, i) => n - 1 - i) // newest first
+  const ids = Array.from({ length: Math.min(n, LIST_LIMIT) }, (_, i) => n - 1 - i) // newest first
   return Promise.all(ids.map(fetchBounty))
 }
 
 export async function fetchSubmissions(id: number): Promise<Submission[]> {
-  const subs = await publicClient.readContract({ ...board, functionName: 'getSubmissions', args: [BigInt(id)] })
+  const subs = await publicClient.readContract({ ...board, functionName: 'getSubmissionsPage', args: [BigInt(id), 0n, 200n] })
   return subs.map((s, index) => ({
     index,
     solver: s.solver,
