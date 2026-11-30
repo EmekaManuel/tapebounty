@@ -9,6 +9,11 @@ export const recordRaceAbi = [
         "internalType": "contract ITapeOutFactory"
       },
       {
+        "name": "cpu",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
         "name": "t",
         "type": "address",
         "internalType": "address"
@@ -62,6 +67,19 @@ export const recordRaceAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_METADATA",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MIN_AGE",
     "inputs": [],
     "outputs": [
@@ -85,6 +103,13 @@ export const recordRaceAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "acceptOwnership",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -214,6 +239,19 @@ export const recordRaceAbi = [
   },
   {
     "type": "function",
+    "name": "cpuCodehash",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "createRace",
     "inputs": [
       {
@@ -280,6 +318,25 @@ export const recordRaceAbi = [
   },
   {
     "type": "function",
+    "name": "entryCount",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "factory",
     "inputs": [],
     "outputs": [
@@ -338,6 +395,143 @@ export const recordRaceAbi = [
         "name": "",
         "type": "tuple[]",
         "internalType": "struct RecordRace.Entry[]",
+        "components": [
+          {
+            "name": "solver",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "committedAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum RecordRace.Status"
+          },
+          {
+            "name": "gates",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "checkedUpTo",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "commitHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "cpu",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "circuitId",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getEntriesPage",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "start",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "n",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "page",
+        "type": "tuple[]",
+        "internalType": "struct RecordRace.Entry[]",
+        "components": [
+          {
+            "name": "solver",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "committedAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum RecordRace.Status"
+          },
+          {
+            "name": "gates",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "checkedUpTo",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "commitHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "cpu",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "circuitId",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getEntry",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "i",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct RecordRace.Entry",
         "components": [
           {
             "name": "solver",
@@ -588,6 +782,19 @@ export const recordRaceAbi = [
   {
     "type": "function",
     "name": "owner",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pendingOwner",
     "inputs": [],
     "outputs": [
       {
@@ -939,6 +1146,38 @@ export const recordRaceAbi = [
   },
   {
     "type": "event",
+    "name": "OwnershipOffered",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "OwnershipTransferred",
+    "inputs": [
+      {
+        "name": "from",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "to",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "RaceCreated",
     "inputs": [
       {
@@ -1119,6 +1358,11 @@ export const recordRaceAbi = [
   },
   {
     "type": "error",
+    "name": "MoreGas",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotAnImprovement",
     "inputs": []
   },
@@ -1135,6 +1379,11 @@ export const recordRaceAbi = [
   {
     "type": "error",
     "name": "NotOwner",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotPendingOwner",
     "inputs": []
   },
   {

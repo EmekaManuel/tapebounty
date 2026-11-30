@@ -31,7 +31,7 @@ done
 echo "funded ${#ACCOUNTS[@]} accounts with 50 BEM each"
 
 cd "$ROOT/contracts"
-OUT=$(PRIVATE_KEY=$PK0 forge script script/Deploy.s.sol --rpc-url $RPC --broadcast 2>&1)
+OUT=$(POSTING_FEE=0 PRIVATE_KEY=$PK0 forge script script/Deploy.s.sol --rpc-url $RPC --broadcast 2>&1)
 CPU=$(echo "$OUT" | awk '/CPU circuits/ {print $NF}')
 BOARD=$(echo "$OUT" | awk '/BountyBoard / {print $NF}')
 RACE=$(echo "$OUT" | awk '/RecordRace / {print $NF}')
