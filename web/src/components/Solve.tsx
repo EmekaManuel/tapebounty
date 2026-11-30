@@ -38,6 +38,7 @@ type Costs = { mintPrice: bigint; protocolFee: bigint; tapeoutFee: bigint; trans
 
 export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; table: Uint8Array; subs: Submission[]; now: number; onChange: () => void }) {
   const t = useT()
+  const [lang] = useLang()
   const s_ = t.solve
   const { wallet, account, connect } = useWallet()
   const tx = useTxFlow()
