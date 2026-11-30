@@ -3,6 +3,8 @@
 `final-demo.mp4` is the finished film (1080p60, 2:42). `final-demo-4k.mp4` is the 4K master, kept locally and not
 committed: `SCALE=2 CRF=21 ./pipeline/render.sh`. `final-demo.srt` has captions. See `storyboard.md` and `voiceover-script.md`.
 
+`final-demo-compressed.mp4` (1080p30, about 19 MB) is for uploads and messages: `./pipeline/compress.sh`.
+
 ## Rebuild
 
 Needs Node 24+, ffmpeg, Python 3, Foundry, and `ELEVENLABS_API_KEY` in the repo's `.env` (only to change narration or

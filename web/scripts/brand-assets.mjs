@@ -49,7 +49,7 @@ const browser = await chromium.launch()
 }
 
 // Icons from the favicon SVG.
-for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
+for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['logo-256.png', 256], ['icon-512.png', 512]]) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
   await page.setContent(`<html><body style="margin:0">${(name.startsWith('apple') ? favicon.replace('rx="7"', 'rx="0"') : favicon).replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`)
   await page.screenshot({ path: `${OUT}${name}`, omitBackground: true })
