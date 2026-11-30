@@ -70,6 +70,8 @@ function Header() {
           <NavLink to="/how">{t.nav.how}</NavLink>
         </nav>
         <div className="cluster gap-2">
+          <LanguageToggle />
+          <ThemeToggle />
           <WalletButton />
           <button className="app-menu-btn" onClick={() => setOpen(!open)} aria-label={t.nav.menu} aria-expanded={open}>
             {open ? <X size={20} /> : <Menu size={20} />}
@@ -125,13 +127,13 @@ function LanguageToggle() {
   const next = lang === 'en' ? 'zh' : 'en'
   return (
     <button
-      className="theme-toggle"
+      className="lang-toggle"
       onClick={() => setLang(next)}
       aria-label={lang === 'en' ? t.languageToggle.toChinese : t.languageToggle.toEnglish}
       title={lang === 'en' ? t.languageToggle.toChinese : t.languageToggle.toEnglish}
     >
       <Languages size={14} />
-      <span className="t-label">{next === 'zh' ? '中文' : 'EN'}</span>
+      {next === 'zh' ? '中文' : 'EN'}
     </button>
   )
 }
@@ -183,8 +185,6 @@ function Shell() {
           </nav>
           <div className="cluster gap-3">
             <span className="t-label">{chain.name}</span>
-            <LanguageToggle />
-            <ThemeToggle />
           </div>
         </div>
       </footer>
