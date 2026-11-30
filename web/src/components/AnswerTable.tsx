@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Bit, Button } from '../design'
 import { rowValue, toBits } from '../lib/table'
+import { useT } from '../i18n/context'
 
 /**
  * The answer table: every input combination and the required answer.
@@ -27,6 +28,7 @@ export function AnswerTable({
   onToggle?: (row: number, output: number) => void
   pageSize?: number
 }) {
+  const t = useT().answerTable
   const rows = 1 << nIn
   const pages = Math.ceil(rows / pageSize)
   const [page, setPage] = useState(highlight !== undefined && highlight >= 0 ? Math.floor(highlight / pageSize) : 0)
@@ -40,8 +42,8 @@ export function AnswerTable({
         <table className="ds-table answer-table">
           <thead>
             <tr>
-              {wide ? inputLabels.map((l, i) => <th key={i}>{l}</th>) : <th>Inputs ({inputLabels.length})</th>}
-              {showOuts ? outputLabels.map((l, k) => <th key={k} className="answer-col">{l}</th>) : <th className="answer-col">Answer bits</th>}
+              {wide ? inputLabels.map((l, i) => <th key={i}>{l}</th>) : <th>{t.inputsCount(inputLabels.length)}</th>}
+              {showOuts ? outputLabels.map((l, k) => <th key={k} className="answer-col">{l}</th>) : <th className="answer-col">{t.answerBits}</th>}
             </tr>
           </thead>
           <tbody>
@@ -77,13 +79,13 @@ export function AnswerTable({
       {pages > 1 && (
         <div className="cluster between">
           <span className="t-caption">
-            Rows {start + 1}–{Math.min(rows, start + pageSize)} of {rows}
+            {t.rowsRange(start + 1, Math.min(rows, start + pageSize), rows)}
           </span>
           <div className="cluster gap-2">
-            <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous rows">
+            <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={t.prevRows}>
               <ChevronLeft size={14} />
             </Button>
-            <Button variant="secondary" size="sm" disabled={page === pages - 1} onClick={() => setPage(page + 1)} aria-label="Next rows">
+            <Button variant="secondary" size="sm" disabled={page === pages - 1} onClick={() => setPage(page + 1)} aria-label={t.nextRows}>
               <ChevronRight size={14} />
             </Button>
           </div>

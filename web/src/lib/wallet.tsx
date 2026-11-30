@@ -10,6 +10,8 @@ import {
   type WalletClient,
 } from 'viem'
 import { chain } from '../config'
+import { getLang } from '../i18n/lang'
+import { DICTS } from '../i18n/dictionary'
 
 export const publicClient = createPublicClient({ chain, transport: http() })
 
@@ -73,7 +75,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [provider])
 
   const connect = useCallback(async () => {
-    if (!provider) throw new Error('No wallet found. Install OKX Wallet.')
+    if (!provider) throw new Error(DICTS[getLang()].wallet.noProvider)
     const [a] = await provider.request({ method: 'eth_requestAccounts' })
     setAccount(a)
     localStorage.setItem('tb:connected', '1')

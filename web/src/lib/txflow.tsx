@@ -8,6 +8,7 @@ import type { Hash } from 'viem'
 import { Button, Callout, Dialog, Spinner } from '../design'
 import { config } from '../config'
 import { errorMessage, type TxStage } from './tx'
+import { useT } from '../i18n/context'
 
 export type TxTask = {
   label: string
@@ -29,6 +30,7 @@ type Ctx = { run: (title: string, tasks: TxTask[], success?: { title: string; bo
 const TxCtx = createContext<Ctx | null>(null)
 
 export function TxFlowProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [flow, setFlow] = useState<Flow>()
   const resolver = useRef<(ok: boolean) => void>(undefined)
   const successRef = useRef<Flow['success']>(undefined)
@@ -95,13 +97,13 @@ export function TxFlowProvider({ children }: { children: ReactNode }) {
         onClose={busy ? undefined : () => close(!!flow?.success)}
         footer={
           flow?.success ? (
-            <Button onClick={() => close(true)}>Done</Button>
+            <Button onClick={() => close(true)}>{t.txflow.done}</Button>
           ) : flow?.error ? (
             <>
               <Button variant="secondary" onClick={() => close(false)}>
-                Cancel
+                {t.txflow.cancel}
               </Button>
-              <Button onClick={retry}>Try again</Button>
+              <Button onClick={retry}>{t.txflow.tryAgain}</Button>
             </>
           ) : undefined
         }
@@ -129,12 +131,12 @@ export function TxFlowProvider({ children }: { children: ReactNode }) {
                         <span className="ds-task__title">{t.label}</span>
                         {s.status === 'active' && (
                           <span className="ds-task__hint">
-                            {s.stage === 'wallet' ? 'Confirm in your wallet…' : s.stage === 'confirming' ? 'Waiting for the network…' : 'Preparing…'}
+                            {s.stage === 'wallet' ? t.txflow.confirmInWallet : s.stage === 'confirming' ? t.txflow.waitingForNetwork : t.txflow.preparing}
                           </span>
                         )}
                         {s.hash && (s.status === 'done' || s.stage === 'confirming') && (
                           <a className="ds-task__hint" href={`${config.explorer}/tx/${s.hash}`} target="_blank" rel="noreferrer">
-                            View transaction ↗
+                            {t.txflow.viewTransaction}
                           </a>
                         )}
                       </div>
@@ -143,7 +145,7 @@ export function TxFlowProvider({ children }: { children: ReactNode }) {
                 })}
               </ol>
               {flow.error && <Callout tone="danger">{flow.error}</Callout>}
-              {!flow.error && flow.tasks.length > 1 && <p className="t-caption">Keep this window open until all steps are done.</p>}
+              {!flow.error && flow.tasks.length > 1 && <p className="t-caption">{t.txflow.keepOpen}</p>}
             </>
           )
         )}

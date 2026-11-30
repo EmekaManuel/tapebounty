@@ -5,7 +5,8 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Info, X, XCircle } from 'lucide-react'
-import { GLOSSARY, type GlossaryKey } from '../content/glossary'
+import { useT } from '../i18n/context'
+import type { Dict } from '../i18n/dictionary'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -187,6 +188,7 @@ export function Progress({ value, max, label }: { value: number; max: number; la
 // ------------------------------------------------------------------ Dialog
 
 export function Dialog({ open, title, children, onClose, footer }: { open: boolean; title: ReactNode; children: ReactNode; onClose?: () => void; footer?: ReactNode }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   useEffect(() => {
@@ -227,7 +229,7 @@ export function Dialog({ open, title, children, onClose, footer }: { open: boole
         <div className="cluster between gap-3">
           <h2 className="ds-dialog__title" id={id}>{title}</h2>
           {onClose && (
-            <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close">
+            <Button variant="ghost" size="sm" onClick={onClose} aria-label={t.common.close}>
               <X size={16} />
             </Button>
           )}
@@ -241,8 +243,11 @@ export function Dialog({ open, title, children, onClose, footer }: { open: boole
 
 // ------------------------------------------------------------------ Term (glossary tooltip)
 
+export type GlossaryKey = keyof Dict['glossary']
+
 export function Term({ k, children }: { k: GlossaryKey; children?: ReactNode }) {
-  const g = GLOSSARY[k]
+  const t = useT()
+  const g = t.glossary[k]
   return (
     <span className="ds-term" tabIndex={0}>
       {children ?? g.term}
@@ -289,13 +294,15 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
   )
 }
 
-export function Bit({ on, onToggle, accent, labels = ['No', 'Yes'] }: { on: boolean; onToggle?: () => void; accent?: boolean; labels?: [string, string] }) {
+export function Bit({ on, onToggle, accent, labels }: { on: boolean; onToggle?: () => void; accent?: boolean; labels?: [string, string] }) {
+  const t = useT()
+  const lbls = labels ?? [t.common.no, t.common.yes]
   const cls = cx('ds-bit', on ? 'ds-bit--on' : 'ds-bit--off', accent && 'ds-bit--accent')
   if (onToggle)
     return (
       <button type="button" className={cls} onClick={onToggle} aria-pressed={on}>
-        {labels[on ? 1 : 0]}
+        {lbls[on ? 1 : 0]}
       </button>
     )
-  return <span className={cls}>{labels[on ? 1 : 0]}</span>
+  return <span className={cls}>{lbls[on ? 1 : 0]}</span>
 }

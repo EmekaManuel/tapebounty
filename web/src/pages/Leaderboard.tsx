@@ -5,8 +5,11 @@ import { Button, Callout, Card, EmptyState, PageHeader, Skeleton } from '../desi
 import { AddressLink, formatAmount } from '../components/ui'
 import { fetchLeaderboard, POINTS, type Standing } from '../lib/race'
 import { errorMessage } from '../lib/tx'
+import { useT } from '../i18n/context'
 
 export function Leaderboard() {
+  const t = useT()
+  const l = t.leaderboard
   const [rows, setRows] = useState<Standing[]>()
   const [err, setErr] = useState<string>()
   useEffect(() => {
@@ -14,21 +17,21 @@ export function Leaderboard() {
   }, [])
   return (
     <div className="container">
-      <PageHeader title="Leaderboard" description={`Read directly from the contracts. Each record earns ${POINTS.record} points, reaching a target ${POINTS.solve}, and winning a bounty ${POINTS.win}. Points are a public record of work and have no monetary value.`} />
+      <PageHeader title={l.title} description={l.description(POINTS.record, POINTS.solve, POINTS.win)} />
       {err && <Callout tone="danger">{err}</Callout>}
       {!rows && !err && <Skeleton h={200} />}
-      {rows?.length === 0 && <EmptyState icon={<Trophy size={20} />} title="No results yet" action={<Button to="/">Find a bounty</Button>}>The first verified record takes first place.</EmptyState>}
+      {rows?.length === 0 && <EmptyState icon={<Trophy size={20} />} title={l.emptyTitle} action={<Button to="/">{l.findBounty}</Button>}>{l.emptyBody}</EmptyState>}
       {!!rows?.length && (
         <Card>
           <div className="ds-table-wrap">
             <table className="ds-table">
-              <thead><tr><th>#</th><th>Solver</th><th>Points</th><th>Records</th><th>Gates saved</th><th>Races solved</th><th>Bounties won</th><th>Earned</th></tr></thead>
+              <thead><tr><th>{l.th.rank}</th><th>{l.th.solver}</th><th>{l.th.points}</th><th>{l.th.records}</th><th>{l.th.gatesSaved}</th><th>{l.th.racesSolved}</th><th>{l.th.bountiesWon}</th><th>{l.th.earned}</th></tr></thead>
               <tbody>
                 {rows.map((s, i) => (
                   <tr key={s.solver}>
                     <td className="mono">{i + 1}</td><td><AddressLink address={s.solver} /></td><td className="mono">{s.points}</td><td className="mono">{s.records}</td>
                     <td className="mono">{s.gatesSaved}</td><td className="mono">{s.solved}</td><td className="mono">{s.wins}</td>
-                    <td>{[...s.earned].map(([t, v]) => { const a = formatAmount(v, t as Address); return `${a.n} ${a.symbol}` }).join(' · ')}</td>
+                    <td>{[...s.earned].map(([tk, v]) => { const a = formatAmount(v, tk as Address); return `${a.n} ${a.symbol}` }).join(' · ')}</td>
                   </tr>
                 ))}
               </tbody>

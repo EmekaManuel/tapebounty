@@ -1,6 +1,7 @@
 import { compileExpressions } from '../lib/netlist'
 import { rowValue, tableFromFunction } from '../lib/table'
 import { CircuitDiagram } from './CircuitDiagram'
+import { useT } from '../i18n/context'
 
 const INPUTS = ['member', 'paid', 'invited']
 const ELS = compileExpressions('allow = member and (paid or invited)', 3, 1, { inputs: INPUTS, outputs: ['allow'] })
@@ -8,28 +9,30 @@ const TABLE = tableFromFunction('member && (paid || invited)', 3, 1, INPUTS)
 
 /** Hero visual: a real bounty, its answer table, the winning circuit, and the verification record. */
 export function Specimen({ animate = true }: { animate?: boolean }) {
+  const t = useT()
+  const s = t.specimen
   return (
-    <figure className="specimen" aria-label="Illustrative example: an answer table and a circuit that satisfies it">
+    <figure className="specimen" aria-label={s.example}>
       <div className="specimen__bar">
         <span className="specimen__dots" aria-hidden>
           <i /> <i /> <i />
         </span>
         <span className="t-label">bounty / members-only-access</span>
         <span className="specimen__status">
-          Example
+          {s.example}
         </span>
       </div>
       <div className="specimen__circuit">
         <div className="specimen__caption">
-          <span>Winning circuit</span>
-          <span className="t-label">{ELS.length} NAND gates</span>
+          <span>{s.winningCircuit}</span>
+          <span className="t-label">{s.nandGates(ELS.length)}</span>
         </div>
         <CircuitDiagram els={ELS} nIn={3} nOut={1} inputLabels={INPUTS} outputLabels={['allow']} animate={animate} />
       </div>
       <div className="specimen__table">
         <div className="specimen__caption">
-          <span>Answer table</span>
-          <span className="t-label">8 cases</span>
+          <span>{s.answerTable}</span>
+          <span className="t-label">{s.cases(8)}</span>
         </div>
         <table>
           <tbody>
@@ -48,15 +51,15 @@ export function Specimen({ animate = true }: { animate?: boolean }) {
       </div>
       <div className="specimen__foot">
         <div>
-          <span className="t-label">cases matched</span>
+          <span className="t-label">{s.casesMatched}</span>
           <strong>8 / 8</strong>
         </div>
         <div>
-          <span className="t-label">on chain, checked by</span>
+          <span className="t-label">{s.checkedBy}</span>
           <strong>TapeOut eval()</strong>
         </div>
         <div>
-          <span className="t-label">example reward</span>
+          <span className="t-label">{s.exampleReward}</span>
           <strong>0.02 OKB</strong>
         </div>
       </div>

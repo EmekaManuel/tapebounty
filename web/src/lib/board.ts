@@ -5,14 +5,13 @@ import { config } from '../config'
 import { publicClient } from './wallet'
 import { toIdentifier } from './netlist'
 import { decodeMeta, type BountyMeta } from './meta'
+import { getLang } from '../i18n/lang'
 
 export { decodeMeta, type BountyMeta }
 
 /** Anyone can post, so lists read only the newest few. */
 export const LIST_LIMIT = 60
 
-export const WIN = ['First working answer wins', 'Smallest circuit wins'] as const
-export const WIN_SHORT = ['First to solve', 'Smallest wins'] as const
 export const SUB_STATUS = ['None', 'Committed', 'Revealed', 'Valid', 'Invalid'] as const
 export const SubStatus = { NONE: 0, COMMITTED: 1, REVEALED: 2, VALID: 3, INVALID: 4 } as const
 export type SubStatus = (typeof SubStatus)[keyof typeof SubStatus]
@@ -51,8 +50,9 @@ export type Submission = {
 
 /** Input/output labels and the identifiers solvers can use in rules. */
 export function namesOf(b: Pick<Bounty, 'nIn' | 'nOut' | 'meta'>) {
-  const inputLabels = Array.from({ length: b.nIn }, (_, i) => b.meta.inputLabels?.[i] || `Input ${i + 1}`)
-  const outputLabels = Array.from({ length: b.nOut }, (_, k) => b.meta.outputLabels?.[k] || (b.nOut === 1 ? 'Answer' : `Answer ${k + 1}`))
+  const zh = getLang() === 'zh'
+  const inputLabels = Array.from({ length: b.nIn }, (_, i) => b.meta.inputLabels?.[i] || (zh ? `输入 ${i + 1}` : `Input ${i + 1}`))
+  const outputLabels = Array.from({ length: b.nOut }, (_, k) => b.meta.outputLabels?.[k] || (b.nOut === 1 ? (zh ? '答案' : 'Answer') : zh ? `答案 ${k + 1}` : `Answer ${k + 1}`))
   const inputs = inputLabels.map((l, i) => (b.meta.inputLabels?.[i] ? toIdentifier(l, `i${i}`) : `i${i}`))
   const outputs = outputLabels.map((l, k) => (b.meta.outputLabels?.[k] ? toIdentifier(l, `out${k}`) : b.nOut === 1 ? 'out' : `out${k}`))
   return { inputLabels, outputLabels, inputs, outputs }
@@ -141,6 +141,15 @@ export type Status = { label: string; tone: 'success' | 'warning' | 'info' | 'ne
 
 /** One plain-language status for a bounty. */
 export function statusOf(b: Bounty, now: number, settleAt: number): Status {
+  if (getLang() === 'zh') {
+    if (b.settled) return b.best ? { label: '已支付', tone: 'neutral', detail: '赏金已发给获胜的解题者。' } : { label: '已退款', tone: 'neutral', detail: '没有人交付可用的电路，赏金已退还给发布者。' }
+    if (b.win === 0 && b.best && now > settleAt) return { label: '可以放款', tone: 'success', detail: '有电路通过了全部检查，任何人都可以放款。' }
+    if (b.win === 0 && b.best) return { label: '已解决', tone: 'success', detail: '有电路通过了全部检查，放款将在短暂的安全窗口后解锁。' }
+    if (now <= b.deadline) return { label: '进行中', tone: 'success', detail: '正在接受答案。' }
+    if (now <= b.deadline + b.revealWindow) return { label: '公开中', tone: 'warning', detail: '答案正在被公开并检查。' }
+    if (now <= settleAt) return { label: '检查中', tone: 'warning', detail: '最终检查正在进行。' }
+    return { label: '可以结算', tone: 'info', detail: b.best ? '现在可以向获胜者放款。' : '没有可用的答案，可以退款给发布者。' }
+  }
   if (b.settled) return b.best ? { label: 'Paid out', tone: 'neutral', detail: 'The reward went to the winning solver.' } : { label: 'Refunded', tone: 'neutral', detail: 'Nobody delivered a working circuit, so the reward went back to the poster.' }
   if (b.win === 0 && b.best && now > settleAt) return { label: 'Ready to pay', tone: 'success', detail: 'A circuit passed every check. Anyone can release the payment.' }
   if (b.win === 0 && b.best) return { label: 'Solved', tone: 'success', detail: 'A circuit passed every check. Payment unlocks after a short safety window.' }

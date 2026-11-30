@@ -1,6 +1,8 @@
 import { BaseError, ContractFunctionRevertedError, type Hash, type TransactionReceipt, type WalletClient } from 'viem'
 import { chain } from '../config'
 import { publicClient } from './wallet'
+import { getLang } from '../i18n/lang'
+import { DICTS } from '../i18n/dictionary'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type WriteParams = any
@@ -40,45 +42,20 @@ export async function waitForReceipt(hash: Hash, timeoutMs = 120_000): Promise<T
   }
 }
 
-/** Contract errors in plain language. */
-const FRIENDLY: Record<string, string> = {
-  CommitClosed: 'This bounty is no longer accepting answers.',
-  RevealNotOpen: 'Answers can only be revealed after this bounty’s deadline.',
-  RevealClosed: 'The time to reveal this answer has passed.',
-  CommitMismatch: 'This circuit doesn’t match the answer you reserved. Did it change after you reserved it?',
-  NotCircuitOwner: 'You don’t own this circuit. Only the wallet that published it can reveal it.',
-  ShapeMismatch: 'This circuit has the wrong number of inputs or outputs for this bounty.',
-  Stateful: 'Bounties need circuits without memory (no LATCH gates).',
-  TooManyGates: 'This circuit uses more gates than the bounty allows.',
-  VerifyClosed: 'The checking period for this answer has ended.',
-  TooEarly: 'It’s not time to release the payment yet.',
-  Settled: 'This bounty is already settled.',
-  BadPayment: 'The payment amount was wrong. Please try again.',
-  HasCommits: 'Someone already reserved an answer, so this bounty can’t be cancelled.',
-  NotRequester: 'Only the person who posted this bounty can do that.',
-  CommitTooFresh: 'Too early. Your sealed circuit must wait a little longer before it can be revealed.',
-  NotAnImprovement: 'Someone already set a record at least this small. Beat the new record to earn.',
-  AlreadySolved: 'This race has been solved.',
-  TokenNotAllowed: 'This token can’t be used for rewards.',
-  NotPlainNand: 'Only plain NAND circuits are accepted.',
-  NotCpu: 'That circuit isn’t on a supported TapeOut processor.',
-  MoreGas: 'This needs a higher gas limit. Please try again.',
-  ERC1155InvalidReceiver: 'Your wallet can’t receive TapeOut gates. Try a regular (non-smart) wallet account.',
-}
-
-/** Turns any error into one readable sentence. */
+/** Turns any error into one readable sentence, in the currently active language. */
 export function errorMessage(e: unknown): string {
+  const t = DICTS[getLang()].tx
   if (e instanceof BaseError) {
     const rejected = e.walk((err) => {
       const x = err as { code?: number; message?: string }
       return x.code === 4001 || /user rejected|user denied/i.test(x.message ?? '')
     })
-    if (rejected) return 'You cancelled the request in your wallet.'
-    if (/insufficient funds/i.test(e.message)) return 'Your wallet doesn’t have enough OKB to cover this.'
+    if (rejected) return t.cancelled
+    if (/insufficient funds/i.test(e.message)) return t.insufficientFunds
     const revert = e.walk((err) => err instanceof ContractFunctionRevertedError)
     if (revert instanceof ContractFunctionRevertedError) {
       const name = revert.data?.errorName
-      if (name && FRIENDLY[name]) return FRIENDLY[name]
+      if (name && t.friendly[name]) return t.friendly[name]
       if (name) return `${name}${revert.data?.args?.length ? ` (${revert.data.args.join(', ')})` : ''}`
       if (revert.reason) return revert.reason
     }

@@ -6,9 +6,11 @@ import { send } from '../lib/tx'
 import { useTxFlow } from '../lib/txflow'
 import { publicClient, useWallet } from '../lib/wallet'
 import { formatAmount } from './ui'
+import { useT } from '../i18n/context'
 
 /** A payout that couldn't be delivered is credited instead. Both contracts share this interface. */
 export function ClaimBanner() {
+  const t = useT()
   const { account, wallet } = useWallet()
   const tx = useTxFlow()
   const [due, setDue] = useState<{ at: typeof ZERO; token: typeof ZERO; v: bigint }[]>([])
@@ -30,11 +32,11 @@ export function ClaimBanner() {
       {due.map((d) => {
         const a = formatAmount(d.v, d.token)
         return (
-          <Callout key={d.at + d.token} tone="warning" title={`${a.n} ${a.symbol} is waiting for you`}>
+          <Callout key={d.at + d.token} tone="warning" title={t.claimBanner.waiting(a.n, a.symbol)}>
             <Button size="sm" onClick={async () => {
-              await tx.run('Claiming your payout', [{ label: 'Claim', run: (s) => send(wallet, { address: d.at, abi: bountyBoardAbi, functionName: 'claim', args: [d.token] }, s) }])
+              await tx.run(t.claimBanner.claiming, [{ label: t.claimBanner.claim, run: (s) => send(wallet, { address: d.at, abi: bountyBoardAbi, functionName: 'claim', args: [d.token] }, s) }])
               load().catch(() => {})
-            }}>Claim</Button>
+            }}>{t.claimBanner.claim}</Button>
           </Callout>
         )
       })}

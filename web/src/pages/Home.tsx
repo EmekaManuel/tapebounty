@@ -6,11 +6,14 @@ import { fetchBounties, statusOf, type Bounty } from '../lib/board'
 import { fetchRaces, type Race } from '../lib/race'
 import { errorMessage } from '../lib/tx'
 import { Specimen } from '../components/Specimen'
-import { formatAmount, relative, useNow } from '../components/ui'
+import { duration, formatAmount, useNow } from '../components/ui'
+import { useT } from '../i18n/context'
 
 type Filter = 'open' | 'done' | 'all'
 
 export function Home() {
+  const t = useT()
+  const h = t.home
   const [bounties, setBounties] = useState<Bounty[]>()
   const [races, setRaces] = useState<Race[]>([])
   const [err, setErr] = useState<string>()
@@ -36,19 +39,14 @@ export function Home() {
     <>
       <section className="container home-hero">
         <div className="home-hero__copy">
-          <h1 className="t-display">
-            Commission on‑chain logic. <em>Pay only when it’s proven.</em>
-          </h1>
-          <p className="t-lead">
-            Post a rule and lock a reward. Designers compete to build it as a TapeOut circuit on X Layer, and a contract checks
-            every possible input before anyone is paid.
-          </p>
+          <h1 className="t-display">{h.heroTitle}</h1>
+          <p className="t-lead">{h.heroLead}</p>
           <div className="cluster gap-3">
             <Button size="lg" to="/post">
-              Post a bounty
+              {t.nav.post}
             </Button>
             <Button size="lg" variant="ghost" to="/how" iconRight={<ArrowRight size={16} />}>
-              How it works
+              {t.nav.how}
             </Button>
           </div>
         </div>
@@ -56,27 +54,23 @@ export function Home() {
       </section>
 
       <section className="container home-points">
-        {[
-          ['Every case is checked', 'The contract runs each answer through TapeOut on every possible input. One wrong case and it fails. No judges.'],
-          ['The reward is held by code', 'Your reward sits in escrow from the moment you post. It goes to the winner, or back to you.'],
-          ['Copies don’t win', 'Solvers seal their answer before publishing it, so the first person to solve it is the one who gets paid.'],
-        ].map(([t, d]) => (
-          <div key={t} className="home-point">
-            <h3>{t}</h3>
-            <p>{d}</p>
+        {h.points.map((p) => (
+          <div key={p.title} className="home-point">
+            <h3>{p.title}</h3>
+            <p>{p.body}</p>
           </div>
         ))}
       </section>
 
       <section className="container home-list" aria-labelledby="bounties-title">
         <div className="home-list__head">
-          <h2 className="t-h2" id="bounties-title">Bounties</h2>
-          <div className="tabs" role="tablist" aria-label="Filter bounties">
+          <h2 className="t-h2" id="bounties-title">{h.bountiesTitle}</h2>
+          <div className="tabs" role="tablist" aria-label={h.bountiesTitle}>
             {(
               [
-                ['open', 'Open'],
-                ['done', 'Finished'],
-                ['all', 'All'],
+                ['open', h.filterOpen],
+                ['done', h.filterDone],
+                ['all', h.filterAll],
               ] as const
             ).map(([v, l]) => (
               <button key={v} role="tab" aria-selected={filter === v} className="tab" onClick={() => setFilter(v)}>
@@ -86,15 +80,15 @@ export function Home() {
           </div>
         </div>
 
-        {err && <Callout tone="danger" title="Couldn’t load bounties">{err}</Callout>}
+        {err && <Callout tone="danger" title={h.loadError}>{err}</Callout>}
 
-        <div className="btable" role="table" aria-label="Bounties">
+        <div className="btable" role="table" aria-label={h.bountiesTitle}>
           <div className="btable__row btable__row--head" role="row">
-            <span role="columnheader">Bounty</span>
-            <span role="columnheader">Cases</span>
-            <span role="columnheader">Answers</span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader" className="btable__num">Reward</span>
+            <span role="columnheader">{h.colBounty}</span>
+            <span role="columnheader">{h.colCases}</span>
+            <span role="columnheader">{h.colAnswers}</span>
+            <span role="columnheader">{h.colStatus}</span>
+            <span role="columnheader" className="btable__num">{h.colReward}</span>
           </div>
 
           {!bounties &&
@@ -115,11 +109,11 @@ export function Home() {
               <Link key={`r${r.id}`} to={`/race/${r.id}`} className="btable__row btable__row--link" role="row">
                 <span className="btable__title"><strong>{r.meta.title}</strong><span>{r.meta.description}</span></span>
                 <span className="btable__mono">{(1 << r.nIn).toLocaleString()}</span>
-                <span className="btable__mono">race</span>
+                <span className="btable__mono">{h.raceLabel}</span>
                 <span className="btable__status">
                   <i className={`dot dot--${r.solved ? 'neutral' : 'warning'}`} />
-                  {r.solved ? 'Solved' : `Record ${r.record}`}
-                  {!r.solved && <em>· target {r.target}</em>}
+                  {r.solved ? h.raceSolved : h.raceRecord(r.record)}
+                  {!r.solved && <em>· {h.raceTarget(r.target)}</em>}
                 </span>
                 <span className="btable__num">{amt.n} <small>{amt.symbol}</small><ArrowUpRight size={14} className="btable__go" /></span>
               </Link>
@@ -135,12 +129,12 @@ export function Home() {
                   <strong>{b.meta.title}</strong>
                   <span>{b.meta.description}</span>
                 </span>
-                <span className="btable__mono" data-label="Cases">{(1 << b.nIn).toLocaleString()}</span>
-                <span className="btable__mono" data-label="Answers">{b.commitCount}</span>
-                <span className="btable__status" data-label="Status">
+                <span className="btable__mono" data-label={h.colCases}>{(1 << b.nIn).toLocaleString()}</span>
+                <span className="btable__mono" data-label={h.colAnswers}>{b.commitCount}</span>
+                <span className="btable__status" data-label={h.colStatus}>
                   <i className={`dot dot--${st.tone}`} />
                   {st.label}
-                  {!b.settled && !(b.win === 0 && b.best) && now <= b.deadline && <em>· {relative(b.deadline - now).replace('in ', '')} left</em>}
+                  {!b.settled && !(b.win === 0 && b.best) && now <= b.deadline && <em>· {h.daysLeftShort(duration(b.deadline - now))}</em>}
                 </span>
                 <span className="btable__num">
                   {amt.n} <small>{amt.symbol}</small>
@@ -154,10 +148,10 @@ export function Home() {
         {shown && shown.length + shownRaces.length === 0 && (
           <EmptyState
             icon={<ArrowUpRight size={20} />}
-            title={filter === 'open' ? 'No open bounties right now' : 'Nothing here yet'}
-            action={<Button to="/post">Post a bounty</Button>}
+            title={filter === 'open' ? h.emptyTitleOpen : h.emptyTitleOther}
+            action={<Button to="/post">{t.nav.post}</Button>}
           >
-            Bounties appear here as soon as someone posts one.
+            {h.emptyBody}
           </EmptyState>
         )}
       </section>

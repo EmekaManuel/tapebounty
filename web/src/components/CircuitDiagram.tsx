@@ -5,6 +5,7 @@
  */
 import { useMemo } from 'react'
 import type { Element } from '../lib/netlist'
+import { useT } from '../i18n/context'
 
 const COL_W = 92
 const ROW_H = 52
@@ -33,6 +34,7 @@ export function CircuitDiagram({
   animate?: boolean
   maxGates?: number
 }) {
+  const t = useT()
   const layout = useMemo(() => {
     if (els.some((e) => e.op !== 'NAND') || els.length > maxGates) return undefined
     const base = 2 + nIn
@@ -70,7 +72,7 @@ export function CircuitDiagram({
     return { nodes, cols: cols.length, rows, outputs }
   }, [els, nIn, nOut, maxGates])
 
-  if (!layout) return <p className="t-small t-muted">This circuit is too large to draw ({els.length} gates).</p>
+  if (!layout) return <p className="t-small t-muted">{t.circuitDiagram.tooLarge(els.length)}</p>
 
   const { nodes, cols, rows, outputs } = layout
   const width = LABEL_W + (cols - 1) * COL_W + GATE_W + 10 + OUT_W + PAD
@@ -119,7 +121,7 @@ export function CircuitDiagram({
   })
 
   return (
-    <svg className={`circuit ${animate ? 'circuit--animate' : ''}`} viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={`Circuit with ${els.length} gates`}>
+    <svg className={`circuit ${animate ? 'circuit--animate' : ''}`} viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={t.circuitDiagram.ariaLabel(els.length)}>
       <g className="circuit__wires" fill="none">
         {wires.map((d, i) => (
           <path key={i} d={d} />

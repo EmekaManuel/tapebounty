@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
+import { Languages, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { chain, config, ZERO } from './config'
 import { useWallet } from './lib/wallet'
 import { Button, Callout } from './design'
@@ -16,14 +16,16 @@ import { RacePage } from './pages/RacePage'
 import { Leaderboard } from './pages/Leaderboard'
 import { ClaimBanner } from './components/ClaimBanner'
 import { DesignSystem } from './pages/DesignSystem'
+import { LanguageProvider, useLang, useT } from './i18n/context'
 
 function WalletButton() {
   const { account, connect, disconnect, hasProvider } = useWallet()
+  const t = useT()
   const [busy, setBusy] = useState(false)
   if (!hasProvider)
     return (
       <Button variant="secondary" size="sm" href="https://web3.okx.com/download">
-        Get a wallet
+        {t.wallet.getWallet}
       </Button>
     )
   if (!account)
@@ -37,11 +39,11 @@ function WalletButton() {
           setBusy(false)
         }}
       >
-        Connect wallet
+        {t.wallet.connect}
       </Button>
     )
   return (
-    <Button variant="secondary" size="sm" onClick={disconnect} title="Disconnect" iconRight={<LogOut size={13} />}>
+    <Button variant="secondary" size="sm" onClick={disconnect} title={t.wallet.disconnect} iconRight={<LogOut size={13} />}>
       <span className="wallet-dot" aria-hidden />
       <span className="mono">{short(account)}</span>
     </Button>
@@ -51,6 +53,7 @@ function WalletButton() {
 function Header() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
+  const t = useT()
   useEffect(() => {
     setOpen(false)
   }, [loc.pathname])
@@ -60,15 +63,15 @@ function Header() {
         <Link to="/" aria-label="TapeBounty home" className="logo-link">
           <Logo />
         </Link>
-        <nav className={open ? 'app-nav app-nav--open' : 'app-nav'} aria-label="Main">
-          <NavLink to="/" end>Bounties</NavLink>
-          <NavLink to="/post">Post a bounty</NavLink>
-          <NavLink to="/leaderboard">Leaderboard</NavLink>
-          <NavLink to="/how">How it works</NavLink>
+        <nav className={open ? 'app-nav app-nav--open' : 'app-nav'} aria-label={t.nav.main}>
+          <NavLink to="/" end>{t.nav.bounties}</NavLink>
+          <NavLink to="/post">{t.nav.post}</NavLink>
+          <NavLink to="/leaderboard">{t.nav.leaderboard}</NavLink>
+          <NavLink to="/how">{t.nav.how}</NavLink>
         </nav>
         <div className="cluster gap-2">
           <WalletButton />
-          <button className="app-menu-btn" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
+          <button className="app-menu-btn" onClick={() => setOpen(!open)} aria-label={t.nav.menu} aria-expanded={open}>
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
@@ -79,21 +82,22 @@ function Header() {
 
 function NetworkBanner() {
   const { account, chainOk, connect } = useWallet()
+  const t = useT()
   if (config.board === ZERO)
     return (
       <div className="container banner">
-        <Callout tone="warning" title="Not connected to a deployment">
-          Set <code>VITE_BOARD_ADDRESS</code> and <code>VITE_CPU_ADDRESS</code> in <code>web/.env</code>.
+        <Callout tone="warning" title={t.banner.notDeployedTitle}>
+          {t.banner.notDeployedBody}
         </Callout>
       </div>
     )
   if (account && !chainOk)
     return (
       <div className="container banner">
-        <Callout tone="warning" title={`Your wallet is on a different network`}>
+        <Callout tone="warning" title={t.banner.wrongNetworkTitle}>
           <div className="cluster between gap-3">
-            <span>TapeBounty runs on {chain.name}. Switch networks to continue.</span>
-            <Button size="sm" onClick={() => connect()}>Switch to {chain.name}</Button>
+            <span>{t.banner.wrongNetworkBody(chain.name)}</span>
+            <Button size="sm" onClick={() => connect()}>{t.wallet.switchTo(chain.name)}</Button>
           </div>
         </Callout>
       </div>
@@ -102,14 +106,32 @@ function NetworkBanner() {
 }
 
 function ThemeToggle() {
+  const t = useT()
   const [dark, setDark] = useState(() => localStorage.getItem('tb:theme') === 'dark')
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     localStorage.setItem('tb:theme', dark ? 'dark' : 'light')
   }, [dark])
   return (
-    <button className="theme-toggle" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
+    <button className="theme-toggle" onClick={() => setDark(!dark)} aria-label={dark ? t.theme.toLight : t.theme.toDark}>
       {dark ? <Sun size={14} /> : <Moon size={14} />}
+    </button>
+  )
+}
+
+function LanguageToggle() {
+  const [lang, setLang] = useLang()
+  const t = useT()
+  const next = lang === 'en' ? 'zh' : 'en'
+  return (
+    <button
+      className="theme-toggle"
+      onClick={() => setLang(next)}
+      aria-label={lang === 'en' ? t.languageToggle.toChinese : t.languageToggle.toEnglish}
+      title={lang === 'en' ? t.languageToggle.toChinese : t.languageToggle.toEnglish}
+    >
+      <Languages size={14} />
+      <span className="t-label">{next === 'zh' ? '中文' : 'EN'}</span>
     </button>
   )
 }
@@ -124,11 +146,12 @@ function ScrollToTop() {
 
 function Shell() {
   const { pathname } = useLocation()
+  const t = useT()
   if (pathname === '/_og') return <OgImage />
   return (
     <>
       <ScrollToTop />
-      <a href="#main" className="skip-link">Skip to content</a>
+      <a href="#main" className="skip-link">{t.nav.skipToContent}</a>
       <Header />
       <NetworkBanner />
       <ClaimBanner />
@@ -150,16 +173,17 @@ function Shell() {
         <div className="container app-footer__inner">
           <div className="stack gap-3">
             <Logo size={18} />
-            <span className="t-caption">Verified circuits on X Layer, built with TapeOut.</span>
+            <span className="t-caption">{t.nav.tagline}</span>
           </div>
-          <nav className="app-footer__links" aria-label="Footer">
-            <Link to="/">Bounties</Link>
-            <Link to="/post">Post a bounty</Link>
-            <Link to="/how">How it works</Link>
-            <Link to="/design">Design system</Link>
+          <nav className="app-footer__links" aria-label={t.nav.footer}>
+            <Link to="/">{t.nav.bounties}</Link>
+            <Link to="/post">{t.nav.post}</Link>
+            <Link to="/how">{t.nav.how}</Link>
+            <Link to="/design">{t.nav.designSystem}</Link>
           </nav>
           <div className="cluster gap-3">
             <span className="t-label">{chain.name}</span>
+            <LanguageToggle />
             <ThemeToggle />
           </div>
         </div>
@@ -171,7 +195,9 @@ function Shell() {
 export default function App() {
   return (
     <HashRouter>
-      <Shell />
+      <LanguageProvider>
+        <Shell />
+      </LanguageProvider>
     </HashRouter>
   )
 }
