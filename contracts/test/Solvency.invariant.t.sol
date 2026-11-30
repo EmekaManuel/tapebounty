@@ -95,7 +95,7 @@ contract Handler is Test {
         bool was = race.getRace(r).solved;
         vm.prank(race.getEntry(r, e).solver);
         try race.reveal(r, e, address(cpu), circuitOf[keccak256(abi.encode(1, r, e))], "s") {} catch {}
-        for (uint256 k; k < 4; k++) { try race.verifyChunk(r, e, uint32(bound(chunk, 1, 4))) { payouts++; } catch {} }
+        for (uint256 k; k < uint256(chunk) % 5; k++) { try race.verifyChunk(r, e, uint32(bound(chunk, 1, 4))) { payouts++; } catch {} }
         if (!was && race.getRace(r).solved) solvedRaces++;
     }
 
