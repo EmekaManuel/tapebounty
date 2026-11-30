@@ -50,6 +50,7 @@ contract BountyBoard {
         uint64 deadline; // last moment to commit
         address table; // SSTORE2 pointer, rows of ceil(nOut/8) bytes, LSB-first, row index = input value
         uint32 commitCount;
+        uint16 feeBps; // locked in at posting
         uint32 best; // submission index + 1 of current leader (0 = none)
         string metadataURI;
     }
@@ -154,6 +155,7 @@ contract BountyBoard {
     error TooEarly();
     error HasCommits();
     error NotRequester();
+    error BadEvalOutput();
 
     // ---------------------------------------------------------------- modifiers
 
@@ -217,6 +219,7 @@ contract BountyBoard {
         b.revealWindow = p.revealWindow;
         b.deadline = p.deadline;
         b.table = pointer;
+        b.feeBps = feeBps;
         b.metadataURI = p.metadataURI;
 
         emit BountyCreated(bountyId, msg.sender, p.token, p.reward, p.nIn, p.nOut, p.win, p.deadline, pointer, p.metadataURI);
@@ -314,13 +317,11 @@ contract BountyBoard {
             for (uint256 j = 0; j < inBytes; j++) {
                 input[j] = bytes1(uint8(x >> (8 * j)));
             }
-            bool ok;
-            try c.eval(s.circuitId, input) returns (bytes memory out) {
-                ok = _rowMatches(out, expected, (x - start) * rowBytes, rowBytes, lastMask);
-            } catch {
-                ok = false;
-            }
-            if (!ok) {
+            // Deliberately no try/catch: the caller picks the gas, so a failed eval proves nothing about the
+            // circuit. Only a complete, wrong output may invalidate a submission.
+            bytes memory out = c.eval(s.circuitId, input);
+            if (out.length != rowBytes) revert BadEvalOutput();
+            if (!_rowMatches(out, expected, (x - start) * rowBytes, rowBytes, lastMask)) {
                 s.status = SubStatus.INVALID;
                 s.checkedUpTo = uint32(x);
                 emit SubmissionInvalid(bountyId, subIndex, uint32(x));
@@ -357,7 +358,7 @@ contract BountyBoard {
 
         uint256 idx = b.best - 1;
         Submission storage s = _subs[bountyId][idx];
-        uint256 fee = (uint256(b.reward) * feeBps) / 10_000;
+        uint256 fee = (uint256(b.reward) * b.feeBps) / 10_000;
         uint256 payout = uint256(b.reward) - fee;
         feesAccrued[b.token] += fee;
         emit Finalized(bountyId, idx, s.solver, payout, fee);

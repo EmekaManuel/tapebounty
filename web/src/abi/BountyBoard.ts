@@ -413,6 +413,11 @@ export const bountyBoardAbi = [
             "internalType": "uint32"
           },
           {
+            "name": "feeBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
             "name": "best",
             "type": "uint32",
             "internalType": "uint32"
@@ -1182,6 +1187,11 @@ export const bountyBoardAbi = [
       }
     ],
     "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "BadEvalOutput",
+    "inputs": []
   },
   {
     "type": "error",
