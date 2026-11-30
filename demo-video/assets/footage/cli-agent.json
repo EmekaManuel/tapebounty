@@ -1,0 +1,42 @@
+[
+ {
+  "t": 77.605,
+  "s": "round 1: agent 32 gates, optimized to 32"
+ },
+ {
+  "t": 77.605,
+  "s": "best: 32 gates (record 36), saved to best-race-0.hex"
+ },
+ {
+  "t": 84.016,
+  "s": "sealed as entry #2"
+ },
+ {
+  "t": 84.018,
+  "s": "publishing in 300s"
+ },
+ {
+  "t": 114.039,
+  "s": "buying 32 gates for 0.0132 BEM"
+ },
+ {
+  "t": 128.834,
+  "s": "published circuit #4"
+ },
+ {
+  "t": 135.579,
+  "s": "revealed"
+ },
+ {
+  "t": 207.763,
+  "s": "checked a batch"
+ },
+ {
+  "t": 211.021,
+  "s": "checked a batch"
+ },
+ {
+  "t": 211.024,
+  "s": "RECORD: 36 -> 32 gates, paid 2.53333334 BEM"
+ }
+]

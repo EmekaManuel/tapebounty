@@ -1,0 +1,5 @@
+node_modules/
+studio/out/
+assets/footage/*/*.jpg
+assets/footage/work/
+assets/render*.mp4

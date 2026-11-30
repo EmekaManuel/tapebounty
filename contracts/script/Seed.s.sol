@@ -33,7 +33,7 @@ contract Seed is Script {
             bem.approve(raceAddr, 10e8);
             string memory j = '{"title":"Shrink the 4-bit adder","description":"Add two 4-bit numbers. Every smaller circuit is paid for the gates it saves.","inputLabels":["a0","a1","a2","a3","b0","b1","b2","b3"],"outputLabels":["s0","s1","s2","s3","carry"],"spec":{"kind":"js","source":"(x & 15) + (x >> 4)"}}';
             RecordRace(raceAddr).createRace{value: RecordRace(raceAddr).postingFee()}(
-                RecordRace.Params(0x60e62Efa9405d6873C5deaBD4E6CC91c25363952, 10e8, 8, 5, 80, 33, 5 minutes,
+                RecordRace.Params(0x60e62Efa9405d6873C5deaBD4E6CC91c25363952, 10e8, 8, 5, 80, 32, 5 minutes,
                     string.concat("data:application/json;base64,", vm.toBase64(bytes(j)))),
                 _add4()
             );
