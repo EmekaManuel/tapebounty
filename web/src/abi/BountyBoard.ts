@@ -1235,6 +1235,11 @@ export const bountyBoardAbi = [
   },
   {
     "type": "error",
+    "name": "NotPlainNand",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotRequester",
     "inputs": []
   },

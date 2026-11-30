@@ -1139,6 +1139,11 @@ export const recordRaceAbi = [
   },
   {
     "type": "error",
+    "name": "NotPlainNand",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotPoster",
     "inputs": []
   },

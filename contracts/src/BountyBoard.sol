@@ -228,12 +228,14 @@ contract BountyBoard is BoardBase {
         ITapeOutCircuits c = ITapeOutCircuits(cpu);
         if (c.ownerOf(circuitId) != msg.sender) revert NotCircuitOwner();
 
-        bytes32 expected = keccak256(abi.encode(bountyId, msg.sender, keccak256(c.netlist(circuitId)), salt));
+        bytes memory nl = c.netlist(circuitId);
+        bytes32 expected = keccak256(abi.encode(bountyId, msg.sender, keccak256(nl), salt));
         if (expected != s.commitHash) revert CommitMismatch();
 
         (uint32 nIn, uint32 nOut, uint32 nState, uint32 gates) = c.circuitInfo(circuitId);
         if (nIn != b.nIn || nOut != b.nOut) revert ShapeMismatch();
         if (nState != 0) revert Stateful();
+        _requirePlainNand(nl, gates);
         if (b.maxGates != 0 && gates > b.maxGates) revert TooManyGates();
 
         s.cpu = cpu;

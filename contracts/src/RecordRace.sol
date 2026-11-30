@@ -167,10 +167,12 @@ contract RecordRace is BoardBase {
         if (!factory.isCPU(cpu)) revert NotCpu();
         ITapeOutCircuits c = ITapeOutCircuits(cpu);
         if (c.ownerOf(circuitId) != msg.sender) revert NotCircuitOwner();
-        if (commitHashOf(id, msg.sender, keccak256(c.netlist(circuitId)), salt) != e.commitHash) revert CommitMismatch();
+        bytes memory nl = c.netlist(circuitId);
+        if (commitHashOf(id, msg.sender, keccak256(nl), salt) != e.commitHash) revert CommitMismatch();
         (uint32 nIn, uint32 nOut, uint32 nState, uint32 gates) = c.circuitInfo(circuitId);
         if (nIn != r.nIn || nOut != r.nOut) revert ShapeMismatch();
         if (nState != 0) revert Stateful();
+        _requirePlainNand(nl, gates);
         if (gates >= r.record) revert NotAnImprovement();
         e.cpu = cpu;
         e.circuitId = circuitId;

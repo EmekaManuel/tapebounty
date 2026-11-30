@@ -31,6 +31,7 @@ abstract contract BoardBase {
     error BadPayment();
     error TransferFailed();
     error BadEvalOutput();
+    error NotPlainNand();
 
     constructor(ITapeOutFactory factory_, address treasury_, uint256 postingFee_) {
         factory = factory_;
@@ -95,6 +96,16 @@ abstract contract BoardBase {
             _pullToken(token, msg.sender, reward);
         }
         feesAccrued[address(0)] += postingFee;
+    }
+
+    /// @dev Only plain NAND elements (00 a:u24 b:u24) may be sealed. A REF element points at another circuit by ID, and
+    /// IDs are predictable: sealing a REF to a FUTURE circuit would let a thief claim whatever is published next.
+    function _requirePlainNand(bytes memory nl, uint32 gates) internal pure {
+        uint256 n = nl.length;
+        if (n % 7 != 0 || n / 7 != gates) revert NotPlainNand();
+        for (uint256 i; i < n; i += 7) {
+            if (nl[i] != 0) revert NotPlainNand();
+        }
     }
 
     /// @dev Deliberately no try/catch around eval: the caller picks the gas, so a failed eval proves nothing
