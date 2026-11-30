@@ -55,7 +55,7 @@ contract BountyBoardForkTest is Test {
         tr = ITapeOutTransistors(t);
         circ = ITapeOutCircuits(c);
 
-        board = new BountyBoard(FACTORY, treasury, POSTING_FEE);
+        board = new BountyBoard(FACTORY, address(circ), treasury, POSTING_FEE);
 
         address[3] memory users = [requester, alice, bob];
         for (uint256 i = 0; i < 3; i++) {
@@ -279,7 +279,7 @@ contract BountyBoardForkTest is Test {
         vm.expectRevert(BountyBoard.CommitMismatch.selector);
         board.reveal(id, s, address(circ), cid, "wrong-salt");
 
-        vm.expectRevert(BountyBoard.NotCpu.selector);
+        vm.expectRevert(BoardBase.NotCpu.selector);
         board.reveal(id, s, address(0xdead), cid, "salt");
         vm.stopPrank();
 

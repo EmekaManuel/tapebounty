@@ -80,6 +80,7 @@ contract BountyBoard is BoardBase {
     uint8 public constant MAX_OUT = 64;
     uint32 public constant MIN_WINDOW = 5 minutes;
     uint32 public constant MAX_WINDOW = 7 days;
+    uint256 public constant MAX_OPEN = 180 days;
 
     // ---------------------------------------------------------------- storage
 
@@ -122,7 +123,6 @@ contract BountyBoard is BoardBase {
     error RevealNotOpen();
     error NotSolver();
     error WrongStatus();
-    error NotCpu();
     error NotCircuitOwner();
     error CommitMismatch();
     error ShapeMismatch();
@@ -133,7 +133,7 @@ contract BountyBoard is BoardBase {
     error HasCommits();
     error NotRequester();
 
-    constructor(ITapeOutFactory f, address t, uint256 fee) BoardBase(f, t, fee) {}
+    constructor(ITapeOutFactory f, address cpu, address t, uint256 fee) BoardBase(f, cpu, t, fee) {}
 
     // ================================================================ requester
 
@@ -146,7 +146,8 @@ contract BountyBoard is BoardBase {
         returns (uint256 bountyId)
     {
         if (p.nIn == 0 || p.nIn > MAX_IN || p.nOut == 0 || p.nOut > MAX_OUT) revert BadParams();
-        if (p.reward == 0 || p.deadline <= block.timestamp) revert BadParams();
+        if (p.reward == 0 || p.deadline <= block.timestamp || p.deadline > block.timestamp + MAX_OPEN) revert BadParams();
+        _checkMetadata(p.metadataURI);
         if (p.revealWindow < MIN_WINDOW || p.revealWindow > MAX_WINDOW) revert BadParams();
         uint256 rowBytes = (uint256(p.nOut) + 7) / 8;
         uint256 rows = uint256(1) << p.nIn;
@@ -224,7 +225,7 @@ contract BountyBoard is BoardBase {
         if (block.timestamp < opensAt) revert RevealNotOpen();
         if (block.timestamp > closesAt) revert RevealClosed();
 
-        if (!factory.isCPU(cpu)) revert NotCpu();
+        _requireGenuineCpu(cpu);
         ITapeOutCircuits c = ITapeOutCircuits(cpu);
         if (c.ownerOf(circuitId) != msg.sender) revert NotCircuitOwner();
 
@@ -320,6 +321,15 @@ contract BountyBoard is BoardBase {
 
     function getSubmissions(uint256 bountyId) external view returns (Submission[] memory) {
         return _subs[bountyId];
+    }
+
+    /// @notice Paged, because anyone can add submissions cheaply.
+    function getSubmissionsPage(uint256 id, uint256 start, uint256 n) external view returns (Submission[] memory page) {
+        uint256 len = _subs[id].length;
+        if (start >= len) return page;
+        if (n > len - start) n = len - start;
+        page = new Submission[](n);
+        for (uint256 i; i < n; i++) page[i] = _subs[id][start + i];
     }
 
     function getTable(uint256 bountyId) external view returns (bytes memory) {

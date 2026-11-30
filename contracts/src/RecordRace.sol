@@ -107,7 +107,6 @@ contract RecordRace is BoardBase {
     error NotSolver();
     error WrongStatus();
     error CommitTooFresh();
-    error NotCpu();
     error NotCircuitOwner();
     error CommitMismatch();
     error ShapeMismatch();
@@ -115,12 +114,13 @@ contract RecordRace is BoardBase {
     error NotAnImprovement();
     error TooEarly();
 
-    constructor(ITapeOutFactory f, address t, uint256 fee) BoardBase(f, t, fee) {}
+    constructor(ITapeOutFactory f, address cpu, address t, uint256 fee) BoardBase(f, cpu, t, fee) {}
 
     function createRace(Params calldata p, bytes calldata table) external payable nonReentrant returns (uint256 id) {
         if (p.nIn == 0 || p.nIn > 12 || p.nOut == 0 || p.nOut > 64 || p.reward == 0) revert BadParams();
         if (p.target == 0 || p.startGates <= p.target) revert BadParams();
         if (p.minAge < MIN_AGE || p.minAge > MAX_AGE) revert BadParams();
+        _checkMetadata(p.metadataURI);
         uint256 size = (uint256(1) << p.nIn) * ((uint256(p.nOut) + 7) / 8);
         if (table.length != size || size > TableStore.MAX_LEN) revert BadParams();
         _escrow(p.token, p.reward);
@@ -164,7 +164,7 @@ contract RecordRace is BoardBase {
         if (e.solver != msg.sender) revert NotSolver();
         if (e.status != Status.COMMITTED) revert WrongStatus();
         if (block.timestamp < uint256(e.committedAt) + r.minAge) revert CommitTooFresh();
-        if (!factory.isCPU(cpu)) revert NotCpu();
+        _requireGenuineCpu(cpu);
         ITapeOutCircuits c = ITapeOutCircuits(cpu);
         if (c.ownerOf(circuitId) != msg.sender) revert NotCircuitOwner();
         bytes memory nl = c.netlist(circuitId);
@@ -280,6 +280,23 @@ contract RecordRace is BoardBase {
 
     function getEntries(uint256 id) external view returns (Entry[] memory) {
         return _entries[id];
+    }
+
+    function getEntry(uint256 id, uint256 i) external view returns (Entry memory) {
+        return _entry(id, i);
+    }
+
+    function entryCount(uint256 id) external view returns (uint256) {
+        return _entries[id].length;
+    }
+
+    /// @notice Paged, because anyone can add entries cheaply.
+    function getEntriesPage(uint256 id, uint256 start, uint256 n) external view returns (Entry[] memory page) {
+        uint256 len = _entries[id].length;
+        if (start >= len) return page;
+        if (n > len - start) n = len - start;
+        page = new Entry[](n);
+        for (uint256 i; i < n; i++) page[i] = _entries[id][start + i];
     }
 
     function getRecords(uint256 id) external view returns (Record[] memory) {

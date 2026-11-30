@@ -7,7 +7,7 @@ import {BoardBase} from "../src/BoardBase.sol";
 import {NetlistBuilder} from "./utils/Netlist.sol";
 
 contract RaceHarness is RecordRace {
-    constructor(address t) RecordRace(FACT, t, 0) {}
+    constructor(address cpu, address t) RecordRace(FACT, cpu, t, 0) {}
 
     function total(uint96 pool, uint32 ref, uint32 target, uint32[] memory steps) external returns (uint256 sum, uint256[] memory each) {
         Race storage r = _races.push();
@@ -30,6 +30,10 @@ contract RecordRaceForkTest is BountyBoardForkTest {
 
     RecordRace race;
 
+    function _deployRace() internal returns (RecordRace) {
+        return new RecordRace(FACTORY, address(circ), treasury, 0);
+    }
+
     function _xor(uint256 pairs) internal pure returns (bytes memory) {
         NetlistBuilder.B memory b = NetlistBuilder.create(2);
         uint24 s = b.xor(2, 3);
@@ -42,7 +46,7 @@ contract RecordRaceForkTest is BountyBoardForkTest {
     }
 
     function _new(uint32 start, uint32 target) internal returns (uint256) {
-        race = new RecordRace(FACTORY, treasury, 0);
+        race = _deployRace();
         vm.prank(requester);
         return race.createRace{value: 1 ether}(_params(address(0), 1 ether, start, target), _xorTable());
     }
@@ -173,7 +177,7 @@ contract RecordRaceForkTest is BountyBoardForkTest {
     }
 
     function test_race_bemReward() public {
-        race = new RecordRace(FACTORY, treasury, 0);
+        race = _deployRace();
         race.setTokenAllowed(address(BEM), true);
         vm.startPrank(requester);
         BEM.approve(address(race), 100e8);
@@ -189,7 +193,7 @@ contract RecordRaceForkTest is BountyBoardForkTest {
     }
 
     function test_race_badParams() public {
-        race = new RecordRace(FACTORY, treasury, 0);
+        race = _deployRace();
         vm.startPrank(requester);
         vm.expectRevert(BoardBase.BadParams.selector);
         race.createRace{value: 1 ether}(_params(address(0), 1 ether, 4, 4), _xorTable());
@@ -202,7 +206,7 @@ contract RecordRaceForkTest is BountyBoardForkTest {
 
     /// Any path from ref to target pays exactly the pool, and the worked example has the expected shape.
     function test_race_payoutExample() public {
-        RaceHarness h = new RaceHarness(treasury);
+        RaceHarness h = new RaceHarness(address(circ), treasury);
         uint32[] memory s = new uint32[](4);
         (s[0], s[1], s[2], s[3]) = (150, 60, 41, 39);
         (uint256 sum, uint256[] memory e) = h.total(100e8, 258, 40, s);
@@ -219,7 +223,7 @@ contract RecordRaceForkTest is BountyBoardForkTest {
         mid = uint32(bound(mid, uint256(target) + 1, uint256(ref) - 1));
         uint32[] memory s = new uint32[](2);
         (s[0], s[1]) = (mid, target);
-        (uint256 sum,) = new RaceHarness(treasury).total(pool, ref, target, s);
+        (uint256 sum,) = new RaceHarness(address(circ), treasury).total(pool, ref, target, s);
         assertEq(sum, pool);
     }
 }
