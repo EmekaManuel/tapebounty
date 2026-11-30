@@ -5,6 +5,10 @@
 
 ---
 
+> **Update, Nov 30:** the lead feature is now **Record race** (see README): pay for every verified improvement, with BEM
+> rewards, on-chain record history, a leaderboard and an agent CLI. Positioning: *any person, agent or swarm can search;
+> TapeBounty verifies and pays.* The "space is empty" claim below is outdated: TapeSwarm and TapeSlop now overlap.
+
 ## 1. One-line pitch
 
 **Builders post what a circuit must do, designers compete to tape it out, and an X Layer contract checks the circuit with TapeOut's `eval()` and pays the winner automatically.**

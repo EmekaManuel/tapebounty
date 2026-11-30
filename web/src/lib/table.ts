@@ -3,7 +3,7 @@
  * for input value x, packed LSB-first (output k is bit k), which matches TapeOut eval() output.
  */
 import { bytesToHex, hexToBytes, type Hex } from 'viem'
-import { simulate, type Element } from './netlist'
+import { simulate, type Element } from './netlist.ts'
 
 /** Builds a table from per-row answers (outputs[row] = output value). Used by the Yes/No grid editor. */
 export function tableFromRows(values: bigint[], nOut: number): Uint8Array {

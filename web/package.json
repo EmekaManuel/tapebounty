@@ -11,7 +11,8 @@
     "abi": "node scripts/gen-abi.mjs",
     "test": "vitest run",
     "brand": "node scripts/brand-assets.mjs",
-    "contrast": "node scripts/contrast.mjs"
+    "contrast": "node scripts/contrast.mjs",
+    "agent": "node cli/tapebounty.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
