@@ -124,6 +124,20 @@ contract RecordRaceForkTest is BountyBoardForkTest {
         assertEq(race.getRecords(id).length, 1);
     }
 
+    function test_race_equalSizedPendingEntryIsStaleAndUnpaid() public {
+        uint256 id = _new(20, 2);
+        uint256 a = _commitR(id, alice, _xor(1));
+        uint256 b = _commitR(id, bob, _xor(1));
+        skip(10 minutes);
+        _revealR(id, a, alice, _xor(1));
+        _revealR(id, b, bob, _xor(1));
+        race.verifyChunk(id, a, 4);
+        uint256 before = bob.balance;
+        assertEq(uint8(race.verifyChunk(id, b, 4)), uint8(RecordRace.Status.STALE));
+        assertEq(race.getRecords(id).length, 1);
+        assertEq(bob.balance, before);
+    }
+
     function test_race_wrongCircuitEarnsNothing() public {
         uint256 id = _new(20, 2);
         bytes memory nl = abi.encodePacked(uint8(0), uint24(2), uint24(3));

@@ -78,7 +78,7 @@ contract Handler is Test {
         if (race.raceCount() == 0) return;
         r %= race.raceCount();
         address a = who[s % 4];
-        gates = uint32(bound(gates, 0, 110));
+        gates = uint32(bound(gates, 0, 11)) * 10; // few sizes, so equal-sized entries are often pending together
         bytes32 h = race.commitHashOf(r, a, keccak256(new bytes(uint256(gates) * 7)), "s");
         vm.startPrank(a);
         uint256 cid = cpu.make(gates, wrong && s % 3 == 0);
