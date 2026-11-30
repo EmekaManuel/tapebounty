@@ -145,11 +145,12 @@ export function toIdentifier(label: string, fallback: string): string {
 }
 
 export function parseSolution(src: string, nIn: number, nOut: number, names?: Names): Element[] {
+  const inputNames = names
   const s = src.trim()
   if (/^0x[0-9a-fA-F]*$/.test(s)) return decode(s as Hex)
   const lines = stripComments(s)
   const isGateList = lines.length > 0 && lines.every((l) => /^(\w+\s*=\s*)?(NAND|LATCH)\b/i.test(l))
-  if (isGateList) return parseGateList(lines, nIn)
+  if (isGateList) return parseGateList(lines, nIn, nOut, inputNames)
   return compileExpressions(s, nIn, nOut, names)
 }
 
@@ -160,8 +161,9 @@ function stripComments(s: string) {
     .filter(Boolean)
 }
 
-function parseGateList(lines: string[], nIn: number): Element[] {
+function parseGateList(lines: string[], nIn: number, nOut: number, labels?: Names): Element[] {
   const names = new Map<string, number>()
+  labels?.inputs?.forEach((n, i) => names.set(n, 2 + i))
   let next = 2 + nIn
   const ref = (t: string): number => {
     if (/^\d+$/.test(t)) return Number(t)
@@ -189,6 +191,10 @@ function parseGateList(lines: string[], nIn: number): Element[] {
     if (name) names.set(name, next)
     next++
   }
+  // If every answer is named, the author's line order doesn't matter: place the answers last, in order.
+  const roots = labels?.outputs?.map((n) => names.get(n))
+  if (roots?.length === nOut && roots.every((r) => r !== undefined) && els.every((e) => e.op === 'NAND'))
+    return roots.every((r, k) => r === 2 + nIn + els.length - nOut + k) ? els : placeOutputsLast(els, 2 + nIn, roots as number[])
   return els
 }
 

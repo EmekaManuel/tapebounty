@@ -89,6 +89,11 @@ describe('named inputs and plain-word operators', () => {
 })
 
 describe('gate-list format', () => {
+  it('accepts the bounty’s own input and answer names, in any line order', () => {
+    const names = { inputs: ['a0', 'b0'], outputs: ['sum', 'carry'] }
+    const els = parseSolution('n = NAND a0 b0\ncarry = NAND n n\nx = NAND a0 n\ny = NAND b0 n\nsum = NAND x y', 2, 2, names)
+    expect(firstMismatch(els, tableFromFunction('[bits[0]^bits[1], bits[0]&bits[1]]', 2, 2), 2, 2)).toBe(-1)
+  })
   it('parses names and inputs', () => {
     const els = parseSolution('n = NAND i0 i1\nx = NAND i0 n\ny = NAND i1 n\nNAND x y', 2, 1)
     expect(encode(els)).toBe(encode(compileExpressions('out = a ^ b', 2, 1)))
