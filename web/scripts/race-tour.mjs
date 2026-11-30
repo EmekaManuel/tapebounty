@@ -95,6 +95,7 @@ try {
   await shot('r7-dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('r8-mobile')
+  await page.getByText('Record history').waitFor()
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   if (over > 0) throw new Error(`mobile page overflows by ${over}px`)
 } catch (e) {

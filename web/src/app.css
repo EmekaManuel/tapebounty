@@ -209,3 +209,5 @@ main { min-height: calc(100vh - var(--header-height) - 120px); padding-bottom: v
 .race-bar i { display: block; height: 100%; background: var(--color-accent); transition: width var(--duration-slow) var(--ease-out); }
 .logo-link { display: inline-flex; align-items: center; }
 @media (max-width: 420px) { .app-header .ds-btn svg { display: none; } .app-header .ds-btn { padding: 0 var(--space-2); } }
+@media (max-width: 900px) { .grid-2, .grid-3, .layout-main-aside, .wizard { grid-template-columns: minmax(0, 1fr); } }
+.circuit-frame { overflow-x: auto; }
