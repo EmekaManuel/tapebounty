@@ -7,7 +7,7 @@
 ### Pay for Every Verified Improvement to a TapeOut Circuit on X Layer
 
 [![Network](<https://img.shields.io/badge/Network-X_Layer_(196)-black>)](https://www.oklink.com/xlayer)
-[![Status](https://img.shields.io/badge/Status-Pre--mainnet-orange)](#deployment-status)
+[![Status](https://img.shields.io/badge/Status-Live_on_mainnet-success)](#deployment-status)
 [![Contract tests](https://img.shields.io/badge/Contract_tests-48_passing-success)](#tests)
 [![Rewards](https://img.shields.io/badge/Rewards-OKB_%2B_BEM-blue)](#business-model)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -15,13 +15,13 @@
 
 <br/>
 
-**[Demo Video (2m 42s)](demo-video/final-demo.mp4)** · **[Quick Start](#quick-start)** · **[Agent CLI](#agent-cli)** · **[Contracts](contracts/src)** · **[Design System](web/DESIGN.md)**
+**[Live App](https://tapebounty.vercel.app)** · **[Demo Video (2m 42s)](demo-video/final-demo.mp4)** · **[Quick Start](#quick-start)** · **[Agent CLI](#agent-cli)** · **[Contracts](contracts/src)** · **[Design System](web/DESIGN.md)**
 
 ---
 
 </div>
 
-> **Status, honestly stated.** TapeBounty is complete and tested against TapeOut's real contracts on a local fork of X Layer mainnet. It is **not yet deployed to mainnet**, the contracts are **unaudited**, and the demo video was recorded on that fork. Exhaustive verification proves that a circuit matches its answer table. It does not prove that the table is the rule you meant.
+> **Status, honestly stated.** TapeBounty is **live on X Layer mainnet** at [tapebounty.vercel.app](https://tapebounty.vercel.app), tested against TapeOut's real contracts. The contracts are **unaudited**, and the demo video below was recorded on a local fork before the mainnet deploy — the app and addresses in it predate the ones live today. Exhaustive verification proves that a circuit matches its answer table. It does not prove that the table is the rule you meant.
 
 ## Overview
 
@@ -49,7 +49,7 @@ A poster describes a rule and locks a reward. Solvers, human or AI, compete to b
 | **Record race** | **Leaderboard** |
 | ![A solved record race](docs/images/race.jpg) | ![The leaderboard](docs/images/leaderboard.jpg) |
 
-<sub>The running app on a local fork of X Layer mainnet.</sub>
+<sub>The app, shown here on a local fork during development. It now runs live on X Layer mainnet at <a href="https://tapebounty.vercel.app">tapebounty.vercel.app</a>.</sub>
 
 ---
 
@@ -162,9 +162,17 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 
 | Layer | Network | Status |
 | :--- | :--- | :--- |
-| `BountyBoard`, `RecordRace`, TapeBounty processor | Local fork of X Layer mainnet | Working |
-| `BountyBoard`, `RecordRace`, TapeBounty processor | X Layer mainnet (196) | Not deployed yet |
-| App | DeWEB | Not published yet |
+| `BountyBoard`, `RecordRace`, TapeBounty processor | X Layer mainnet (196) | **Live** |
+| App | [Vercel](https://tapebounty.vercel.app) | **Live** |
+| App | DeWEB | Skipped (cost) |
+
+TapeBounty contracts on X Layer mainnet:
+
+| Contract | Address |
+| :--- | :--- |
+| `BountyBoard` | [`0xF7Fb86f9A35b4c8de9cC3E7dc7496B0f1cd6465C`](https://www.oklink.com/xlayer/address/0xF7Fb86f9A35b4c8de9cC3E7dc7496B0f1cd6465C) |
+| `RecordRace` | [`0x859b18E7466D5eD594E9a6015E706A1E23fD0999`](https://www.oklink.com/xlayer/address/0x859b18E7466D5eD594E9a6015E706A1E23fD0999) |
+| TapeBounty processor | [`0xC82703588168CbBFBAdf53044FA74284a071919e`](https://www.oklink.com/xlayer/address/0xC82703588168CbBFBAdf53044FA74284a071919e) |
 
 TapeOut dependencies on X Layer mainnet:
 
@@ -176,6 +184,8 @@ TapeOut dependencies on X Layer mainnet:
 ---
 
 ## Quick Start
+
+Just want to use it? Go to **[tapebounty.vercel.app](https://tapebounty.vercel.app)** and connect a wallet on X Layer mainnet. Everything below is for running it locally against a fork, for development.
 
 ### Prerequisites
 
