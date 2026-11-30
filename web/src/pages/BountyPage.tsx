@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, Trophy } from 'lucide-reac
 import { bountyBoardAbi } from '../abi/BountyBoard'
 import { circuitsAbi } from '../abi/tapeout'
 import { config } from '../config'
-import { Badge, Button, Callout, Card, Disclosure, EmptyState, Progress, Skeleton, Stat, Term } from '../design'
+import { Badge, Button, Callout, Card, Disclosure, EmptyState, Progress, Skeleton, Stat } from '../design'
 import { decode, type Element } from '../lib/netlist'
 import { CircuitDiagram } from '../components/CircuitDiagram'
 import { fetchBounty, fetchNetlist, fetchSubmissions, fetchTable, fetchTimes, namesOf, statusOf, SubStatus, type Bounty, type Submission } from '../lib/board'

@@ -16,7 +16,7 @@ import { RacePage } from './pages/RacePage'
 import { Leaderboard } from './pages/Leaderboard'
 import { ClaimBanner } from './components/ClaimBanner'
 import { DesignSystem } from './pages/DesignSystem'
-import { LanguageProvider, useLang, useT } from './i18n/context'
+import { useLang, useT } from './i18n/context'
 
 function WalletButton() {
   const { account, connect, disconnect, hasProvider } = useWallet()
@@ -195,9 +195,7 @@ function Shell() {
 export default function App() {
   return (
     <HashRouter>
-      <LanguageProvider>
-        <Shell />
-      </LanguageProvider>
+      <Shell />
     </HashRouter>
   )
 }

@@ -6,7 +6,7 @@ import { bountyBoardAbi } from '../abi/BountyBoard'
 import { recordRaceAbi } from '../abi/RecordRace'
 import { erc20Abi } from '../abi/tapeout'
 import { config, ZERO } from '../config'
-import { Button, Callout, Card, Choice, Disclosure, Field, Segmented, Stepper, Term } from '../design'
+import { Button, Callout, Card, Choice, Disclosure, Field, Segmented, Stepper } from '../design'
 import { encodeMeta } from '../lib/board'
 import { compileExpressions, toIdentifier } from '../lib/netlist'
 import { MAX_TABLE_BYTES, rowBytes, rowValue, tableFromFunction, tableFromNetlist, tableFromRows, tableHex } from '../lib/table'
@@ -14,30 +14,21 @@ import { send } from '../lib/tx'
 import { useTxFlow } from '../lib/txflow'
 import { publicClient, useWallet } from '../lib/wallet'
 import { AnswerTable } from '../components/AnswerTable'
+import { useT } from '../i18n/context'
 
 type Method = 'table' | 'rule' | 'code'
 
-type Template = {
-  id: string
-  icon: typeof KeyRound
-  name: string
-  blurb: string
-  title: string
-  description: string
-  inputs: string[]
-  outputs: string[]
-  method: Method
-  source: string
-}
+/**
+ * Structural, language-invariant template data. `inputs`/`outputs`/`source` double as the identifiers the `source`
+ * rule compiles against (see `toIdentifier`), so they stay in English in every language. Only the descriptive
+ * `name`/`blurb`/`title`/`description` — which never touch the compiler — are translated, via `t.post.templates`.
+ */
+type TemplateBase = { id: 'access' | 'vote' | 'discount' | 'blank'; icon: typeof KeyRound; inputs: string[]; outputs: string[]; method: Method; source: string }
 
-const TEMPLATES: Template[] = [
+const TEMPLATE_BASE: TemplateBase[] = [
   {
     id: 'access',
     icon: KeyRound,
-    name: 'Access rule',
-    blurb: 'Who gets in?',
-    title: 'Members-only access rule',
-    description: 'Allow someone in if they are a member and have either paid or been invited.',
     inputs: ['Member', 'Paid', 'Invited'],
     outputs: ['Allow'],
     method: 'rule',
@@ -46,10 +37,6 @@ const TEMPLATES: Template[] = [
   {
     id: 'vote',
     icon: Vote,
-    name: 'Majority vote',
-    blurb: 'Does a proposal pass?',
-    title: '5-member majority vote',
-    description: 'A proposal passes when at least 3 of the 5 voters say yes.',
     inputs: ['Voter 1', 'Voter 2', 'Voter 3', 'Voter 4', 'Voter 5'],
     outputs: ['Passes'],
     method: 'code',
@@ -58,10 +45,6 @@ const TEMPLATES: Template[] = [
   {
     id: 'discount',
     icon: Percent,
-    name: 'Discount tiers',
-    blurb: 'Several answers at once',
-    title: 'Checkout discount rule',
-    description: 'Give a discount to token holders or referred customers. Give VIP status to holders placing a big order.',
     inputs: ['Holder', 'Referred', 'Big order'],
     outputs: ['Discount', 'VIP'],
     method: 'rule',
@@ -70,10 +53,6 @@ const TEMPLATES: Template[] = [
   {
     id: 'blank',
     icon: Sparkles,
-    name: 'Start from scratch',
-    blurb: 'Your own rule',
-    title: '',
-    description: '',
     inputs: ['Input 1', 'Input 2'],
     outputs: ['Answer'],
     method: 'table',
@@ -81,15 +60,8 @@ const TEMPLATES: Template[] = [
   },
 ]
 
-const STEPS = ['Describe', 'Inputs', 'Answers', 'Reward', 'Review']
-const DURATIONS = [
-  { value: 24, label: '1 day' },
-  { value: 72, label: '3 days' },
-  { value: 168, label: '1 week' },
-  { value: 336, label: '2 weeks' },
-]
-
 function NameList({ values, set, max, kind }: { values: string[]; set: (v: string[]) => void; max: number; kind: 'input' | 'answer' }) {
+  const t = useT().post
   return (
   <div className="stack gap-2">
     {values.map((v, i) => (
@@ -98,11 +70,11 @@ function NameList({ values, set, max, kind }: { values: string[]; set: (v: strin
         <input
           className="ds-input"
           value={v}
-          aria-label={`${kind} ${i + 1} name`}
-          placeholder={kind === 'input' ? 'e.g. Is a member' : 'e.g. Allow'}
+          aria-label={t.nameAria(kind, i)}
+          placeholder={t.namePlaceholder(kind)}
           onChange={(e) => set(values.map((x, j) => (j === i ? e.target.value : x)))}
         />
-        <Button variant="ghost" size="sm" aria-label={`Remove ${kind} ${i + 1}`} disabled={values.length <= 1} onClick={() => set(values.filter((_, j) => j !== i))}>
+        <Button variant="ghost" size="sm" aria-label={t.removeAria(kind, i)} disabled={values.length <= 1} onClick={() => set(values.filter((_, j) => j !== i))}>
           <Trash2 size={15} />
         </Button>
       </div>
@@ -110,7 +82,7 @@ function NameList({ values, set, max, kind }: { values: string[]; set: (v: strin
     {values.length < max && (
       <div>
         <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => set([...values, kind === 'input' ? `Input ${values.length + 1}` : `Answer ${values.length + 1}`])}>
-          Add {kind}
+          {kind === 'input' ? t.addInput : t.addAnswer}
         </Button>
       </div>
     )}
@@ -119,6 +91,8 @@ function NameList({ values, set, max, kind }: { values: string[]; set: (v: strin
 }
 
 export function Post() {
+  const t = useT()
+  const p = t.post
   const { wallet, account, connect } = useWallet()
   const tx = useTxFlow()
   const nav = useNavigate()
@@ -161,15 +135,15 @@ export function Post() {
 
   const spec = useMemo(() => {
     try {
-      if ((1 << nIn) * rowBytes(nOut) > MAX_TABLE_BYTES) throw new Error('This many inputs and answers is too large to store on chain.')
+      if ((1 << nIn) * rowBytes(nOut) > MAX_TABLE_BYTES) throw new Error(p.errors.tooLarge)
       if (method === 'table') return { table: tableFromRows(rows.length === 1 << nIn ? rows : Array(1 << nIn).fill(0n), nOut) }
-      if (!source.trim()) return { error: method === 'rule' ? 'Write a rule for each answer.' : 'Write the code that computes the answer.' }
+      if (!source.trim()) return { error: method === 'rule' ? p.errors.writeRule : p.errors.writeCode }
       if (method === 'rule') return { table: tableFromNetlist(compileExpressions(source, nIn, nOut, { inputs: inIds, outputs: outIds }), nIn, nOut) }
       return { table: tableFromFunction(source, nIn, nOut, inIds) }
     } catch (e) {
       return { error: (e as Error).message }
     }
-  }, [method, rows, source, nIn, nOut, inIds, outIds])
+  }, [method, rows, source, nIn, nOut, inIds, outIds, p.errors])
 
   // A straightforward (unoptimized) circuit for this table, as a suggested starting size.
   const suggested = useMemo(() => {
@@ -190,7 +164,7 @@ export function Post() {
   const start = Number(startGates || suggested || 0)
   const goal = Number(target)
 
-  const tokenMeta = config.tokens.find((t) => t.address === token)!
+  const tokenMeta = config.tokens.find((tk) => tk.address === token)!
   let rewardWei: bigint | undefined
   try {
     rewardWei = parseUnits(reward || '0', tokenMeta.decimals)
@@ -200,19 +174,19 @@ export function Post() {
 
   // ------------------------------------------------------------------ validation per step
   const problems: string[][] = [
-    [!title.trim() && 'Give your bounty a short name.', !description.trim() && 'Describe what the rule should do.'].filter(Boolean) as string[],
+    [!title.trim() && p.errors.giveName, !description.trim() && p.errors.describeRule].filter(Boolean) as string[],
     [
-      inputs.some((l) => !l.trim()) && 'Every input needs a name.',
-      outputs.some((l) => !l.trim()) && 'Every answer needs a name.',
-      new Set(inIds).size !== inIds.length && 'Two inputs have the same name.',
-      new Set(outIds).size !== outIds.length && 'Two answers have the same name.',
-      inIds.some((n) => outIds.includes(n)) && 'An input and an answer share a name.',
+      inputs.some((l) => !l.trim()) && p.errors.inputNeedsName,
+      outputs.some((l) => !l.trim()) && p.errors.answerNeedsName,
+      new Set(inIds).size !== inIds.length && p.errors.dupInputName,
+      new Set(outIds).size !== outIds.length && p.errors.dupAnswerName,
+      inIds.some((n) => outIds.includes(n)) && p.errors.sharedName,
     ].filter(Boolean) as string[],
     [spec.error].filter(Boolean) as string[],
     [
-      !rewardWei || rewardWei <= 0n ? 'Enter a reward greater than zero.' : '',
-      win === 2 && !(Number.isInteger(start) && Number.isInteger(goal) && goal >= 1 && start > goal) ? 'Enter a target smaller than the starting size.' : '',
-      win === 2 && !(minAgeMin >= 5 && minAgeMin <= 1440) ? 'The sealed wait must be 5 minutes to 1 day.' : '',
+      !rewardWei || rewardWei <= 0n ? p.errors.rewardPositive : '',
+      win === 2 && !(Number.isInteger(start) && Number.isInteger(goal) && goal >= 1 && start > goal) ? p.errors.targetSmaller : '',
+      win === 2 && !(minAgeMin >= 5 && minAgeMin <= 1440) ? p.errors.sealedWaitRange : '',
     ].filter(Boolean),
     [],
   ]
@@ -228,15 +202,16 @@ export function Post() {
     setStep(step - 1)
   }
 
-  const applyTemplate = (t: Template) => {
-    setTemplate(t.id)
-    setTitle(t.title)
-    setDescription(t.description)
-    setInputs(t.inputs)
-    setOutputs(t.outputs)
-    setMethod(t.method)
-    setSource(t.source)
-    setRows(Array(1 << t.inputs.length).fill(0n))
+  const applyTemplate = (tpl: TemplateBase) => {
+    const text = p.templates[tpl.id]
+    setTemplate(tpl.id)
+    setTitle(text.title)
+    setDescription(text.description)
+    setInputs(tpl.inputs)
+    setOutputs(tpl.outputs)
+    setMethod(tpl.method)
+    setSource(tpl.source)
+    setRows(Array(1 << tpl.inputs.length).fill(0n))
   }
 
   const switchMethod = (m: Method) => {
@@ -258,10 +233,10 @@ export function Post() {
     if (token !== ZERO) {
       const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'allowance', args: [account, win === 2 ? config.race : config.board] })
       if (allowance < rewardWei)
-        tasks.push({ label: `Allow TapeBounty to hold ${reward} ${tokenMeta.symbol}`, run: (s: never) => send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [win === 2 ? config.race : config.board, rewardWei] }, s) })
+        tasks.push({ label: p.submitFlow.allowHold(reward, tokenMeta.symbol), run: (s: never) => send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [win === 2 ? config.race : config.board, rewardWei] }, s) })
     }
     tasks.push({
-      label: 'Post the bounty and lock the reward',
+      label: p.submitFlow.postTask,
       run: async (s: Parameters<typeof send>[2]) => {
         const metadataURI = encodeMeta({
           title: title.trim(),
@@ -309,9 +284,9 @@ export function Post() {
         bountyId = parseEventLogs({ abi: bountyBoardAbi, eventName: 'BountyCreated', logs: r.logs })[0].args.bountyId
       },
     })
-    const ok = await tx.run('Posting your bounty', tasks as never, {
-      title: 'Your bounty is live',
-      body: 'Solvers can now see it and start submitting answers. You’ll find it on the Bounties page.',
+    const ok = await tx.run(p.submitFlow.posting, tasks as never, {
+      title: p.submitFlow.liveTitle,
+      body: p.submitFlow.liveBody,
     })
     if (ok && bountyId !== undefined) nav(`/${win === 2 ? 'race' : 'bounty'}/${bountyId}`)
   }
@@ -319,9 +294,9 @@ export function Post() {
   // ------------------------------------------------------------------ render helpers
 
   const errors = showErrors && problems[step].length > 0 && (
-    <Callout tone="danger" title="Before you continue">
+    <Callout tone="danger" title={p.beforeContinue}>
       <ul style={{ margin: 0, paddingLeft: 18 }}>
-        {problems[step].map((p) => <li key={p}>{p}</li>)}
+        {problems[step].map((pr) => <li key={pr}>{pr}</li>)}
       </ul>
     </Callout>
   )
@@ -331,13 +306,13 @@ export function Post() {
   return (
     <div className="container">
       <header className="ds-page-header">
-        <span className="t-label">Post a bounty</span>
-        <h1 className="t-h1">Describe the rule you need</h1>
-        <p className="t-lead">Five short steps. Nothing is sent until the review screen.</p>
+        <span className="t-label">{p.pageLabel}</span>
+        <h1 className="t-h1">{p.title}</h1>
+        <p className="t-lead">{p.lead}</p>
       </header>
 
       <div className="stack gap-8">
-        <Stepper steps={STEPS} current={step} />
+        <Stepper steps={p.steps} current={step} />
 
         <div className="wizard">
           <div className="stack gap-6">
@@ -345,18 +320,18 @@ export function Post() {
             {step === 0 && (
               <>
                 <div className="stack gap-3">
-                  <h2 className="t-h4">Start from an example, or from scratch</h2>
-                  <div className="template-grid" role="radiogroup" aria-label="Templates">
-                    {TEMPLATES.map((t) => (
-                      <Choice key={t.id} checked={template === t.id} onSelect={() => applyTemplate(t)} icon={<t.icon size={20} />} title={t.name} description={t.blurb} />
+                  <h2 className="t-h4">{p.step0.chooseTemplate}</h2>
+                  <div className="template-grid" role="radiogroup" aria-label={p.step0.templatesAria}>
+                    {TEMPLATE_BASE.map((tpl) => (
+                      <Choice key={tpl.id} checked={template === tpl.id} onSelect={() => applyTemplate(tpl)} icon={<tpl.icon size={20} />} title={p.templates[tpl.id].name} description={p.templates[tpl.id].blurb} />
                     ))}
                   </div>
                 </div>
-                <Field label="Name" hint="A short title solvers will see." htmlFor="title">
-                  <input id="title" className="ds-input" value={title} placeholder="e.g. Members-only access rule" onChange={(e) => setTitle(e.target.value)} aria-invalid={showErrors && !title.trim()} />
+                <Field label={p.step0.nameLabel} hint={p.step0.nameHint} htmlFor="title">
+                  <input id="title" className="ds-input" value={title} placeholder={p.step0.namePlaceholder} onChange={(e) => setTitle(e.target.value)} aria-invalid={showErrors && !title.trim()} />
                 </Field>
-                <Field label="What should it do?" hint="Explain it in plain words, as you would to a colleague." htmlFor="desc">
-                  <textarea id="desc" className="ds-textarea" rows={4} value={description} placeholder="e.g. Allow someone in if they are a member and have either paid or been invited." onChange={(e) => setDescription(e.target.value)} aria-invalid={showErrors && !description.trim()} />
+                <Field label={p.step0.whatLabel} hint={p.step0.whatHint} htmlFor="desc">
+                  <textarea id="desc" className="ds-textarea" rows={4} value={description} placeholder={p.step0.whatPlaceholder} onChange={(e) => setDescription(e.target.value)} aria-invalid={showErrors && !description.trim()} />
                 </Field>
               </>
             )}
@@ -365,20 +340,18 @@ export function Post() {
             {step === 1 && (
               <>
                 <div className="stack gap-2">
-                  <h2 className="t-h4">What does the rule look at?</h2>
-                  <p className="t-muted t-small">
-                    List the yes/no questions your rule depends on, like “Is a member” or “Has paid”. Up to 12.
-                  </p>
+                  <h2 className="t-h4">{p.step1.inputsTitle}</h2>
+                  <p className="t-muted t-small">{p.step1.inputsBody}</p>
                 </div>
                 <NameList values={inputs} set={setInputs} max={12} kind="input" />
                 <div className="ds-divider" />
                 <div className="stack gap-2">
-                  <h2 className="t-h4">What should it answer?</h2>
-                  <p className="t-muted t-small">Usually one yes/no answer, like “Allow”. You can add more if the rule gives several answers at once.</p>
+                  <h2 className="t-h4">{p.step1.answersTitle}</h2>
+                  <p className="t-muted t-small">{p.step1.answersBody}</p>
                 </div>
                 <NameList values={outputs} set={setOutputs} max={8} kind="answer" />
                 <Callout tone="info">
-                  {nIn} yes/no input{nIn === 1 ? '' : 's'} means <strong>{(1 << nIn).toLocaleString()} possible cases</strong>. Every one will be checked.
+                  {p.step1.caseCount(nIn, (1 << nIn).toLocaleString())}
                 </Callout>
               </>
             )}
@@ -387,27 +360,27 @@ export function Post() {
             {step === 2 && (
               <>
                 <div className="stack gap-3">
-                  <h2 className="t-h4">What should the answer be in each case?</h2>
+                  <h2 className="t-h4">{p.step2.title}</h2>
                   <Segmented<Method>
-                    label="How to define answers"
+                    label={p.step2.methodLabel}
                     value={method}
                     onChange={switchMethod}
                     options={[
-                      { value: 'table', label: 'Fill in a table', icon: <Table2 size={15} /> },
-                      { value: 'rule', label: 'Write a rule', icon: <Type size={15} /> },
-                      { value: 'code', label: 'Code', icon: <Braces size={15} /> },
+                      { value: 'table', label: p.step2.methodTable, icon: <Table2 size={15} /> },
+                      { value: 'rule', label: p.step2.methodRule, icon: <Type size={15} /> },
+                      { value: 'code', label: p.step2.methodCode, icon: <Braces size={15} /> },
                     ]}
                   />
                 </div>
 
                 {method === 'table' &&
                   (nIn > 6 ? (
-                    <Callout tone="warning" title="Too many cases to fill in by hand">
-                      With {nIn} inputs there are {(1 << nIn).toLocaleString()} cases. Use “Write a rule” instead.
+                    <Callout tone="warning" title={p.step2.tooManyTitle}>
+                      {p.step2.tooManyBody(nIn, (1 << nIn).toLocaleString())}
                     </Callout>
                   ) : (
                     <>
-                      <p className="t-small t-muted">Click an answer to switch it between Yes and No.</p>
+                      <p className="t-small t-muted">{p.step2.clickHint}</p>
                       <Card padded={false}>
                         <div style={{ padding: 'var(--space-4)' }}>
                           <AnswerTable table={spec.table ?? tableFromRows(rows, nOut)} nIn={nIn} nOut={nOut} inputLabels={inputs} outputLabels={outputs} onToggle={toggle} pageSize={nIn <= 4 ? 16 : 32} />
@@ -420,29 +393,22 @@ export function Post() {
                   <>
                     <div className="stack gap-2">
                       <p className="t-small t-muted">
-                        {method === 'rule' ? (
-                          <>
-                            Write one line per answer using <strong>and</strong>, <strong>or</strong>, <strong>not</strong> and parentheses. For example{' '}
-                            <code>{outIds[0]} = {inIds[0]} and not {inIds[1] ?? inIds[0]}</code>.
-                          </>
-                        ) : (
-                          <>A JavaScript expression or function body. Inputs are 0 or 1. Return true/false, a number, or a list of answers.</>
-                        )}
+                        {method === 'rule' ? p.step2.ruleHint(outIds[0], inIds[0], inIds[1] ?? inIds[0]) : p.step2.codeHint}
                       </p>
                       <div className="var-chips">
-                        <span className="t-caption">Inputs:</span>
+                        <span className="t-caption">{p.step2.inputsLabel}</span>
                         {inIds.map((n) => <code key={n} className="chip">{n}</code>)}
-                        <span className="t-caption" style={{ marginLeft: 8 }}>Answers:</span>
+                        <span className="t-caption" style={{ marginLeft: 8 }}>{p.step2.answersLabel}</span>
                         {outIds.map((n) => <code key={n} className="chip chip--accent">{n}</code>)}
                       </div>
                     </div>
-                    <textarea className="ds-textarea ds-textarea--code" rows={Math.max(4, nOut + 2)} value={source} onChange={(e) => setSource(e.target.value)} spellCheck={false} aria-label="Rule" aria-invalid={!!spec.error} />
+                    <textarea className="ds-textarea ds-textarea--code" rows={Math.max(4, nOut + 2)} value={source} onChange={(e) => setSource(e.target.value)} spellCheck={false} aria-label={p.step2.ruleAria} aria-invalid={!!spec.error} />
                     {spec.error ? (
                       <Callout tone="danger">{spec.error}</Callout>
                     ) : (
                       <Card padded={false}>
                         <div style={{ padding: 'var(--space-4)' }} className="stack gap-3">
-                          <span className="t-label">Preview of the answer table</span>
+                          <span className="t-label">{p.step2.previewLabel}</span>
                           <AnswerTable table={spec.table!} nIn={nIn} nOut={nOut} inputLabels={inputs} outputLabels={outputs} />
                         </div>
                       </Card>
@@ -455,54 +421,54 @@ export function Post() {
             {/* ---------------- Step 3: Reward ---------------- */}
             {step === 3 && (
               <>
-                <Field label="Reward" hint={<>Locked in <Term k="escrow">escrow</Term> {win === 2 ? 'and paid out as records fall. It can’t be withdrawn.' : 'until someone wins, or refunded if nobody does.'}</>} htmlFor="reward">
+                <Field label={p.step3.rewardLabel} hint={p.step3.rewardHint(win === 2)} htmlFor="reward">
                   <div className="ds-input-group">
                     <input id="reward" className="ds-input" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-invalid={showErrors && (!rewardWei || rewardWei <= 0n)} />
-                    <select className="ds-select" value={token} onChange={(e) => setToken(e.target.value as Address)} aria-label="Token">
-                      {config.tokens.map((t) => <option key={t.address} value={t.address}>{t.symbol}</option>)}
+                    <select className="ds-select" value={token} onChange={(e) => setToken(e.target.value as Address)} aria-label={p.step3.tokenAria}>
+                      {config.tokens.map((tk) => <option key={tk.address} value={tk.address}>{tk.symbol}</option>)}
                     </select>
                   </div>
                 </Field>
 
                 <div className="stack gap-3">
-                  <span className="ds-field__label">Who wins?</span>
-                  <div className="stack gap-2" role="radiogroup" aria-label="Who wins">
-                    <Choice checked={win === 0} onSelect={() => setWin(0)} title="The first working answer" description="Pays the first circuit that passes every case. Your rule is public, so simple rules can be answered by anyone." />
-                    <Choice checked={win === 1} onSelect={() => setWin(1)} title="The smallest working answer" description="Answers stay sealed until the deadline, then the circuit with the fewest gates wins. Best when size or cost matters." />
-                    <Choice checked={win === 2} onSelect={() => setWin(2)} title="Record race: everyone who improves it" description="Every smaller circuit is paid for the gates it saves, until your target size is reached. Best for hard optimization, and for AI agents building on each other." />
+                  <span className="ds-field__label">{p.step3.whoWinsLabel}</span>
+                  <div className="stack gap-2" role="radiogroup" aria-label={p.step3.whoWinsAria}>
+                    <Choice checked={win === 0} onSelect={() => setWin(0)} title={p.step3.winFirstTitle} description={p.step3.winFirstDesc} />
+                    <Choice checked={win === 1} onSelect={() => setWin(1)} title={p.step3.winSmallestTitle} description={p.step3.winSmallestDesc} />
+                    <Choice checked={win === 2} onSelect={() => setWin(2)} title={p.step3.winRaceTitle} description={p.step3.winRaceDesc} />
                   </div>
                 </div>
 
                 {win === 2 && (
                   <>
                     <div className="grid-2">
-                      <Field label="Starting size (gates)" hint={suggested ? `A simple version takes ${suggested}.` : 'Gates in the circuit you have today.'} htmlFor="start-gates">
+                      <Field label={p.step3.startGatesLabel} hint={p.step3.startGatesHint(suggested)} htmlFor="start-gates">
                         <input id="start-gates" className="ds-input" type="number" min={2} value={startGates} placeholder={suggested ? String(suggested) : ''} onChange={(e) => setStartGates(e.target.value)} />
                       </Field>
-                      <Field label="Target size (gates)" hint="Reaching it ends the race." htmlFor="target-gates">
+                      <Field label={p.step3.targetGatesLabel} hint={p.step3.targetGatesHint} htmlFor="target-gates">
                         <input id="target-gates" className="ds-input" type="number" min={1} value={target} onChange={(e) => setTarget(e.target.value)} />
                       </Field>
                     </div>
-                    <Field label="Sealed wait (minutes)" hint="How long circuits stay sealed before publishing. Protects solvers from copies.">
+                    <Field label={p.step3.sealedWaitLabel} hint={p.step3.sealedWaitHint}>
                       <input className="ds-input" type="number" min={5} max={1440} value={minAgeMin} onChange={(e) => setMinAgeMin(Number(e.target.value))} />
                     </Field>
-                    <Callout tone="warning" title="You can’t cancel or withdraw a race">
-                      There is no deadline. If the target turns out to be impossible, the rest stays locked unless you make the target easier, which takes a day. Set a target you believe is reachable.
+                    <Callout tone="warning" title={p.step3.raceWarnTitle}>
+                      {p.step3.raceWarnBody}
                     </Callout>
                   </>
                 )}
 
                 {win !== 2 && <div className="stack gap-3">
-                  <span className="ds-field__label">How long should it stay open?</span>
-                  <Segmented<number> label="Duration" value={hours} onChange={setHours} options={DURATIONS} />
+                  <span className="ds-field__label">{p.step3.openForLabel}</span>
+                  <Segmented<number> label={p.step3.openForLabel} value={hours} onChange={setHours} options={p.durations} />
                 </div>}
 
-                {win !== 2 && <Disclosure summary="Advanced settings">
+                {win !== 2 && <Disclosure summary={p.step3.advanced}>
                   <div className="grid-2" style={{ gap: 'var(--space-4)' }}>
-                    <Field label="Reveal window (minutes)" hint="Time solvers get to reveal and get checked.">
+                    <Field label={p.step3.revealWindowLabel} hint={p.step3.revealWindowHint}>
                       <input className="ds-input" type="number" min={5} max={10080} value={revealMin} onChange={(e) => setRevealMin(Number(e.target.value))} />
                     </Field>
-                    <Field label="Maximum gates" hint="0 means no limit." optional>
+                    <Field label={p.step3.maxGatesLabel} hint={p.step3.maxGatesHint} optional>
                       <input className="ds-input" type="number" min={0} value={maxGates} onChange={(e) => setMaxGates(Number(e.target.value))} />
                     </Field>
                   </div>
@@ -513,27 +479,27 @@ export function Post() {
             {/* ---------------- Step 4: Review ---------------- */}
             {step === 4 && (
               <>
-                <h2 className="t-h4">Check everything, then post</h2>
+                <h2 className="t-h4">{p.step4.title}</h2>
                 <Card>
                   <dl className="review-list">
-                    <dt>Name</dt><dd>{title}</dd>
-                    <dt>Description</dt><dd style={{ fontWeight: 400 }}>{description}</dd>
-                    <dt>Inputs</dt><dd>{inputs.join(', ')}</dd>
-                    <dt>Answers</dt><dd>{outputs.join(', ')}</dd>
-                    <dt>Cases checked</dt><dd>{(1 << nIn).toLocaleString()}</dd>
-                    <dt>Winner</dt><dd>{['First working answer', 'Smallest working answer', `Record race, ${start} → ${goal} gates`][win]}</dd>
-                    <dt>Open for</dt><dd>{win === 2 ? 'Until the target is reached' : (DURATIONS.find((d) => d.value === hours)?.label ?? `${hours} hours`)}</dd>
+                    <dt>{p.step4.name}</dt><dd>{title}</dd>
+                    <dt>{p.step4.description}</dt><dd style={{ fontWeight: 400 }}>{description}</dd>
+                    <dt>{p.step4.inputs}</dt><dd>{inputs.join(', ')}</dd>
+                    <dt>{p.step4.answers}</dt><dd>{outputs.join(', ')}</dd>
+                    <dt>{p.step4.casesChecked}</dt><dd>{(1 << nIn).toLocaleString()}</dd>
+                    <dt>{p.step4.winner}</dt><dd>{win === 2 ? p.step4.winnerRace(start, goal) : win === 0 ? t.common.winFirst : t.common.winSmallest}</dd>
+                    <dt>{p.step4.openFor}</dt><dd>{win === 2 ? p.step4.untilTarget : (p.durations.find((d) => d.value === hours)?.label ?? `${hours}h`)}</dd>
                   </dl>
                 </Card>
                 <Card variant="sunken">
                   <dl className="review-list">
-                    <dt>Reward (locked now)</dt><dd>{reward} {tokenMeta.symbol}</dd>
-                    <dt>Posting fee</dt><dd>{fmtFee}</dd>
-                    <dt>Platform fee</dt><dd style={{ fontWeight: 400 }}>5% of what is paid to solvers</dd>
-                    <dt>If nobody wins</dt><dd style={{ fontWeight: 400 }}>{win === 2 ? 'It stays locked. You can only make the target easier.' : 'Your reward is refunded in full'}</dd>
+                    <dt>{p.step4.rewardNow}</dt><dd>{reward} {tokenMeta.symbol}</dd>
+                    <dt>{p.step4.postingFee}</dt><dd>{fmtFee}</dd>
+                    <dt>{p.step4.platformFee}</dt><dd style={{ fontWeight: 400 }}>{p.step4.platformFeeValue}</dd>
+                    <dt>{p.step4.ifNobodyWins}</dt><dd style={{ fontWeight: 400 }}>{win === 2 ? p.step4.ifNobodyWinsRace : p.step4.ifNobodyWinsNormal}</dd>
                   </dl>
                 </Card>
-                {!account && <Callout tone="info">You’ll be asked to connect a wallet when you post.</Callout>}
+                {!account && <Callout tone="info">{p.step4.connectNote}</Callout>}
               </>
             )}
 
@@ -541,12 +507,12 @@ export function Post() {
 
             <div className="wizard__nav">
               {step > 0 ? (
-                <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={back}>Back</Button>
+                <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={back}>{p.back}</Button>
               ) : <span />}
-              {step < STEPS.length - 1 ? (
-                <Button onClick={next} iconRight={<ArrowRight size={16} />}>Continue</Button>
+              {step < p.steps.length - 1 ? (
+                <Button onClick={next} iconRight={<ArrowRight size={16} />}>{p.continue}</Button>
               ) : (
-                <Button size="lg" onClick={submit}>{account ? `Post bounty · ${reward} ${tokenMeta.symbol}` : 'Connect wallet to post'}</Button>
+                <Button size="lg" onClick={submit}>{account ? p.postButton(reward, tokenMeta.symbol) : p.connectToPost}</Button>
               )}
             </div>
           </div>
@@ -555,27 +521,21 @@ export function Post() {
           <aside className="sticky-aside">
             <Card variant="sunken">
               <div className="stack gap-4">
-                <span className="t-label">Your bounty</span>
+                <span className="t-label">{p.asideTitle}</span>
                 <div className="stack gap-1">
-                  <strong>{title || 'Untitled bounty'}</strong>
-                  <span className="t-small t-muted clamp-2">{description || 'No description yet.'}</span>
+                  <strong>{title || p.untitled}</strong>
+                  <span className="t-small t-muted clamp-2">{description || p.noDescription}</span>
                 </div>
                 <div className="ds-divider" />
                 <div className="stack gap-2 t-small">
-                  <div className="cluster between"><span className="t-muted">Inputs</span><span>{nIn}</span></div>
-                  <div className="cluster between"><span className="t-muted">Answers</span><span>{nOut}</span></div>
-                  <div className="cluster between"><span className="t-muted">Cases checked</span><span>{(1 << nIn).toLocaleString()}</span></div>
-                  <div className="cluster between"><span className="t-muted">Reward</span><span>{reward || '0'} {tokenMeta.symbol}</span></div>
+                  <div className="cluster between"><span className="t-muted">{p.step4.inputs}</span><span>{nIn}</span></div>
+                  <div className="cluster between"><span className="t-muted">{p.step4.answers}</span><span>{nOut}</span></div>
+                  <div className="cluster between"><span className="t-muted">{p.step4.casesChecked}</span><span>{(1 << nIn).toLocaleString()}</span></div>
+                  <div className="cluster between"><span className="t-muted">{p.step3.rewardLabel}</span><span>{reward || '0'} {tokenMeta.symbol}</span></div>
                 </div>
                 <div className="ds-divider" />
                 <p className="t-caption">
-                  {[
-                    'Tip: the description is what solvers read first. Be specific about edge cases.',
-                    'Tip: name inputs as yes/no questions. Solvers use these names in their answers.',
-                    'Tip: the answer table is the contract. Solvers are judged only on it.',
-                    'Tip: bigger rewards attract solvers faster.',
-                    win === 2 ? 'A race can’t be cancelled once posted.' : 'You can cancel and get your reward back as long as nobody has reserved an answer.',
-                  ][step]}
+                  {[...p.tips, win === 2 ? p.tipCancelRace : p.tipCancelNormal][step]}
                 </p>
               </div>
             </Card>

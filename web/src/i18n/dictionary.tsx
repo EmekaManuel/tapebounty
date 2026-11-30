@@ -189,6 +189,28 @@ export type Dict = {
     tips: string[]
     tipCancelRace: string
     tipCancelNormal: string
+    errors: {
+      tooLarge: string
+      writeRule: string
+      writeCode: string
+      giveName: string
+      describeRule: string
+      inputNeedsName: string
+      answerNeedsName: string
+      dupInputName: string
+      dupAnswerName: string
+      sharedName: string
+      rewardPositive: string
+      targetSmaller: string
+      sealedWaitRange: string
+    }
+    submitFlow: {
+      allowHold: (reward: string, symbol: string) => string
+      postTask: string
+      posting: string
+      liveTitle: string
+      liveBody: string
+    }
   }
   bountyPage: {
     allBounties: string
@@ -766,6 +788,28 @@ const en: Dict = {
     ],
     tipCancelRace: 'A race can’t be cancelled once posted.',
     tipCancelNormal: 'You can cancel and get your reward back as long as nobody has reserved an answer.',
+    errors: {
+      tooLarge: 'This many inputs and answers is too large to store on chain.',
+      writeRule: 'Write a rule for each answer.',
+      writeCode: 'Write the code that computes the answer.',
+      giveName: 'Give your bounty a short name.',
+      describeRule: 'Describe what the rule should do.',
+      inputNeedsName: 'Every input needs a name.',
+      answerNeedsName: 'Every answer needs a name.',
+      dupInputName: 'Two inputs have the same name.',
+      dupAnswerName: 'Two answers have the same name.',
+      sharedName: 'An input and an answer share a name.',
+      rewardPositive: 'Enter a reward greater than zero.',
+      targetSmaller: 'Enter a target smaller than the starting size.',
+      sealedWaitRange: 'The sealed wait must be 5 minutes to 1 day.',
+    },
+    submitFlow: {
+      allowHold: (reward, symbol) => `Allow TapeBounty to hold ${reward} ${symbol}`,
+      postTask: 'Post the bounty and lock the reward',
+      posting: 'Posting your bounty',
+      liveTitle: 'Your bounty is live',
+      liveBody: 'Solvers can now see it and start submitting answers. You’ll find it on the Bounties page.',
+    },
   },
   bountyPage: {
     allBounties: 'All bounties',
@@ -1549,6 +1593,28 @@ const zh: Dict = {
     ],
     tipCancelRace: '纪录赛一旦发布就无法取消。',
     tipCancelNormal: '只要还没有人封存答案，你就可以取消并拿回赏金。',
+    errors: {
+      tooLarge: '输入和答案的数量太多，无法存储在链上。',
+      writeRule: '为每个答案写一条规则。',
+      writeCode: '写出计算答案的代码。',
+      giveName: '给你的悬赏起一个简短的名字。',
+      describeRule: '描述这条规则应该做什么。',
+      inputNeedsName: '每个输入都需要一个名称。',
+      answerNeedsName: '每个答案都需要一个名称。',
+      dupInputName: '有两个输入使用了相同的名称。',
+      dupAnswerName: '有两个答案使用了相同的名称。',
+      sharedName: '某个输入和答案使用了相同的名称。',
+      rewardPositive: '请输入大于零的赏金。',
+      targetSmaller: '请输入一个小于起始规模的目标。',
+      sealedWaitRange: '封存等待时间必须在 5 分钟到 1 天之间。',
+    },
+    submitFlow: {
+      allowHold: (reward, symbol) => `允许 TapeBounty 保管 ${reward} ${symbol}`,
+      postTask: '发布悬赏并锁定赏金',
+      posting: '正在发布你的悬赏',
+      liveTitle: '你的悬赏已上线',
+      liveBody: '解题者现在可以看到它并开始提交答案。你可以在悬赏列表页面找到它。',
+    },
   },
   bountyPage: {
     allBounties: '全部悬赏',

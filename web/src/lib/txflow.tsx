@@ -119,16 +119,16 @@ export function TxFlowProvider({ children }: { children: ReactNode }) {
           flow && (
             <>
               <ol className="ds-tasks">
-                {flow.tasks.map((t, i) => {
+                {flow.tasks.map((task, i) => {
                   const s = flow.states[i]
                   const cls = s.status === 'active' ? 'ds-task--active' : s.status === 'done' ? 'ds-task--done' : s.status === 'error' ? 'ds-task--error' : 'ds-task--pending'
                   return (
-                    <li key={t.label} className={`ds-task ${cls}`}>
+                    <li key={task.label} className={`ds-task ${cls}`}>
                       <span className="ds-task__icon">
                         {s.status === 'done' ? <Check size={12} strokeWidth={3} /> : s.status === 'error' ? <X size={12} strokeWidth={3} /> : s.status === 'active' ? <Spinner /> : i + 1}
                       </span>
                       <div className="stack">
-                        <span className="ds-task__title">{t.label}</span>
+                        <span className="ds-task__title">{task.label}</span>
                         {s.status === 'active' && (
                           <span className="ds-task__hint">
                             {s.stage === 'wallet' ? t.txflow.confirmInWallet : s.stage === 'confirming' ? t.txflow.waitingForNetwork : t.txflow.preparing}

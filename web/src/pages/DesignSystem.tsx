@@ -3,6 +3,7 @@ import { KeyRound, Plus, Send, Inbox } from 'lucide-react'
 import {
   Badge, Bit, Button, Callout, Card, Choice, Dialog, Disclosure, EmptyState, Field, PageHeader, Progress, Segmented, Skeleton, Stat, Step, Stepper, Steps, Term,
 } from '../design'
+import { useT } from '../i18n/context'
 
 const COLORS = [
   ['--color-bg', 'Background'],
@@ -20,19 +21,6 @@ const COLORS = [
   ['--color-info', 'Info'],
 ]
 
-const TYPE = [
-  ['t-display', 'Display', 'Hero headlines, once per page'],
-  ['t-h1', 'Heading 1', 'Page titles'],
-  ['t-h2', 'Heading 2', 'Section titles'],
-  ['t-h3', 'Heading 3', 'Card titles'],
-  ['t-h4', 'Heading 4', 'Sub-sections'],
-  ['t-lead', 'Lead paragraph', 'Intro text under a title'],
-  ['t-body', 'Body text', 'Default reading text'],
-  ['t-small', 'Small text', 'Secondary information'],
-  ['t-caption', 'Caption', 'Metadata and hints'],
-  ['t-label', 'Label', 'Eyebrows and group labels'],
-]
-
 const SPACE = [1, 2, 3, 4, 6, 8, 12, 16]
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -48,6 +36,8 @@ function Section({ title, description, children }: { title: string; description?
 }
 
 export function DesignSystem() {
+  const t = useT()
+  const d = t.designSystem
   const [seg, setSeg] = useState<'a' | 'b' | 'c'>('a')
   const [choice, setChoice] = useState(0)
   const [dialog, setDialog] = useState(false)
@@ -56,24 +46,20 @@ export function DesignSystem() {
   return (
     <div className="container">
       <PageHeader
-        eyebrow="Design system"
-        title="TapeBounty design system"
-        description="Tokens, type and components that every screen is built from. One accent color, generous spacing, plain language. Light and dark themes follow the operating system."
+        eyebrow={d.title}
+        title={d.title}
+        description={d.description}
       />
 
-      <Section title="Principles">
+      <Section title={d.principles.title}>
         <div className="grid-3">
-          {[
-            ['Plain words first', 'Say “Reserve your spot”, not “commit”. Technical terms appear only as small print or in tooltips.'],
-            ['One thing at a time', 'Each screen has one primary action. Long tasks are broken into numbered steps with visible progress.'],
-            ['Show the cost and the outcome', 'Before any wallet prompt, show what it costs and what will happen. After it, say what changed.'],
-          ].map(([t, d]) => (
-            <Card key={t}><div className="stack gap-2"><strong>{t}</strong><p className="t-small t-muted">{d}</p></div></Card>
+          {d.principles.items.map((it) => (
+            <Card key={it.title}><div className="stack gap-2"><strong>{it.title}</strong><p className="t-small t-muted">{it.body}</p></div></Card>
           ))}
         </div>
       </Section>
 
-      <Section title="Color" description="Neutrals carry the interface. The single green accent marks primary actions, success and money. Feedback colors are only used for status.">
+      <Section title={d.color.title} description={d.color.description}>
         <div className="ds-grid">
           {COLORS.map(([v, l]) => (
             <div key={v} className="swatch">
@@ -85,9 +71,9 @@ export function DesignSystem() {
         </div>
       </Section>
 
-      <Section title="Typography" description="System sans-serif for interface text, monospace only for code and addresses. Tight tracking on headings.">
+      <Section title={d.typography.title} description={d.typography.description}>
         <Card>
-          {TYPE.map(([cls, name, use]) => (
+          {d.typography.rows.map(([cls, name, use]) => (
             <div key={cls} className="spec-row">
               <code className="t-caption">.{cls}</code>
               <div className="stack gap-1">
@@ -99,7 +85,7 @@ export function DesignSystem() {
         </Card>
       </Section>
 
-      <Section title="Spacing, radius, elevation" description="A 4px grid. Cards use 24px padding; sections are 64px apart.">
+      <Section title={d.spacing.title} description={d.spacing.description}>
         <div className="grid-2">
           <Card>
             <div className="stack gap-3">
@@ -132,121 +118,121 @@ export function DesignSystem() {
         </div>
       </Section>
 
-      <Section title="Buttons" description="One primary button per view. Secondary for alternatives, ghost for low-emphasis actions.">
+      <Section title={d.buttons.title} description={d.buttons.description}>
         <Card>
           <div className="stack gap-4">
             <div className="cluster gap-3">
-              <Button icon={<Plus size={16} />}>Primary</Button>
-              <Button variant="secondary">Secondary</Button>
-              <Button variant="ghost">Ghost</Button>
-              <Button variant="danger">Danger</Button>
-              <Button loading>Loading</Button>
-              <Button disabled>Disabled</Button>
+              <Button icon={<Plus size={16} />}>{d.buttons.primary}</Button>
+              <Button variant="secondary">{d.buttons.secondary}</Button>
+              <Button variant="ghost">{d.buttons.ghost}</Button>
+              <Button variant="danger">{d.buttons.danger}</Button>
+              <Button loading>{d.buttons.loading}</Button>
+              <Button disabled>{d.buttons.disabled}</Button>
             </div>
             <div className="cluster gap-3">
-              <Button size="sm">Small</Button>
-              <Button>Medium</Button>
-              <Button size="lg" icon={<Send size={16} />}>Large</Button>
+              <Button size="sm">{d.buttons.small}</Button>
+              <Button>{d.buttons.medium}</Button>
+              <Button size="lg" icon={<Send size={16} />}>{d.buttons.large}</Button>
             </div>
           </div>
         </Card>
       </Section>
 
-      <Section title="Status and feedback">
+      <Section title={d.status.title}>
         <div className="stack gap-4">
           <div className="cluster gap-2">
-            <Badge dot tone="success">Open</Badge>
-            <Badge tone="warning">Checking 40%</Badge>
-            <Badge tone="danger">Failed</Badge>
-            <Badge tone="info">Info</Badge>
-            <Badge>Sealed</Badge>
-            <Badge tone="success" solid>Winner</Badge>
+            <Badge dot tone="success">{d.status.open}</Badge>
+            <Badge tone="warning">{d.status.checking(40)}</Badge>
+            <Badge tone="danger">{d.status.failed}</Badge>
+            <Badge tone="info">{d.status.info}</Badge>
+            <Badge>{d.status.sealed}</Badge>
+            <Badge tone="success" solid>{d.status.winner}</Badge>
           </div>
           <div className="grid-2">
-            <Callout title="Neutral">General information.</Callout>
-            <Callout tone="info" title="Info">Helpful context about what happens next.</Callout>
-            <Callout tone="success" title="Success">Your answer passed all 64 cases.</Callout>
-            <Callout tone="warning" title="Warning">Reveals open after the deadline.</Callout>
-            <Callout tone="danger" title="Error">Case 5 of 8 is wrong.</Callout>
+            <Callout title={d.status.neutral}>General information.</Callout>
+            <Callout tone="info" title={d.status.info}>{d.status.calloutInfo}</Callout>
+            <Callout tone="success" title="Success">{d.status.calloutSuccess}</Callout>
+            <Callout tone="warning" title="Warning">{d.status.calloutWarning}</Callout>
+            <Callout tone="danger" title="Error">{d.status.calloutError}</Callout>
           </div>
           <Card>
             <div className="grid-2">
-              <Progress value={40} max={64} label="Checking cases" />
+              <Progress value={40} max={64} label={d.status.checkingCases} />
               <div className="cluster gap-6">
-                <Stat label="Reward" value="0.05 OKB" hint="Held in escrow" />
-                <Stat label="Answers" value="3" />
+                <Stat label={d.status.reward} value="0.05 OKB" hint="Held in escrow" />
+                <Stat label={d.status.answers} value="3" />
               </div>
             </div>
           </Card>
         </div>
       </Section>
 
-      <Section title="Forms">
+      <Section title={d.forms.title}>
         <div className="grid-2">
           <Card>
             <div className="stack gap-5">
-              <Field label="Name" hint="A short title solvers will see.">
-                <input className="ds-input" placeholder="e.g. Members-only access rule" />
+              <Field label={t.post.step0.nameLabel} hint={d.forms.nameHint}>
+                <input className="ds-input" placeholder={d.forms.namePlaceholder} />
               </Field>
-              <Field label="Reward" error="Enter a reward greater than zero.">
+              <Field label={t.post.step3.rewardLabel} error={d.forms.rewardError}>
                 <input className="ds-input" aria-invalid="true" defaultValue="0" />
               </Field>
-              <Field label="Notes" optional>
+              <Field label={d.forms.notes} optional>
                 <textarea className="ds-textarea" rows={3} />
               </Field>
             </div>
           </Card>
           <Card>
             <div className="stack gap-5">
-              <Segmented value={seg} onChange={setSeg} options={[{ value: 'a', label: 'Fill in a table' }, { value: 'b', label: 'Write a rule' }, { value: 'c', label: 'Code' }]} />
+              <Segmented value={seg} onChange={setSeg} options={[{ value: 'a', label: d.forms.fillTable }, { value: 'b', label: d.forms.writeRule }, { value: 'c', label: d.forms.code }]} />
               <div className="stack gap-2" role="radiogroup">
-                <Choice checked={choice === 0} onSelect={() => setChoice(0)} icon={<KeyRound size={20} />} title="The first working answer" description="Pays out as soon as a circuit passes." />
-                <Choice checked={choice === 1} onSelect={() => setChoice(1)} title="The smallest working answer" description="Sealed until the deadline." />
+                <Choice checked={choice === 0} onSelect={() => setChoice(0)} icon={<KeyRound size={20} />} title={d.forms.winFirstTitle} description={d.forms.winFirstDesc} />
+                <Choice checked={choice === 1} onSelect={() => setChoice(1)} title={d.forms.winSmallestTitle} description={d.forms.winSmallestDesc} />
               </div>
               <div className="cluster gap-2">
-                <Bit on={bit} onToggle={() => setBit(!bit)} /> <Bit on={false} /> <span className="t-caption">Yes/No cell (click the first)</span>
+                <Bit on={bit} onToggle={() => setBit(!bit)} /> <Bit on={false} /> <span className="t-caption">{d.forms.bitCaption}</span>
               </div>
             </div>
           </Card>
         </div>
       </Section>
 
-      <Section title="Progress patterns" description="A horizontal stepper for wizards, vertical steps for long multi-transaction tasks.">
+      <Section title={d.progress.title} description={d.progress.description}>
         <div className="grid-2">
-          <Card><Stepper steps={['Describe', 'Inputs', 'Answers', 'Reward', 'Review']} current={2} /></Card>
+          <Card><Stepper steps={t.post.steps} current={2} /></Card>
           <Card>
             <Steps>
-              <Step n={1} state="done" title="Reserve your spot" tech="commit" />
-              <Step n={2} state="current" title="Publish your circuit" tech="tape out">Confirm in your wallet.</Step>
-              <Step n={3} state="upcoming" title="Reveal your answer" />
-              <Step n={4} state="error" title="Get checked">Case 5 failed.</Step>
+              <Step n={1} state="done" title={t.solve.steps.reserve} tech="commit" />
+              <Step n={2} state="current" title={t.solve.steps.publish} tech="tape out">{d.progress.confirmWallet}</Step>
+              <Step n={3} state="upcoming" title={t.solve.steps.reveal} />
+              <Step n={4} state="error" title={t.solve.steps.check}>Case 5 failed.</Step>
             </Steps>
           </Card>
         </div>
       </Section>
 
-      <Section title="Overlays, disclosure, empty and loading states">
+      <Section title={d.overlays.title}>
         <div className="grid-2">
           <Card>
             <div className="stack gap-4">
-              <div><Button variant="secondary" onClick={() => setDialog(true)}>Open dialog</Button></div>
-              <p className="t-small">Glossary terms explain themselves on hover: <Term k="tapeout" /> · <Term k="escrow" /> · <Term k="gate" /></p>
+              <div><Button variant="secondary" onClick={() => setDialog(true)}>{d.overlays.openDialog}</Button></div>
+              <p className="t-small">{d.overlays.glossaryHint} <Term k="tapeout" /> · <Term k="escrow" /> · <Term k="gate" /></p>
               <div>
-                <Disclosure summary="What happens if nobody wins?">The reward goes back to the poster.</Disclosure>
-                <Disclosure summary="Can I cancel?">Yes, before anyone reserves an answer.</Disclosure>
+                <Disclosure summary={d.overlays.faq1}>{d.overlays.faq1a}</Disclosure>
+                <Disclosure summary={d.overlays.faq2}>{d.overlays.faq2a}</Disclosure>
               </div>
               <div className="stack gap-2"><Skeleton h={20} w="50%" /><Skeleton h={14} /><Skeleton h={14} w="70%" /></div>
             </div>
           </Card>
-          <EmptyState icon={<Inbox size={22} />} title="No open bounties right now" action={<Button size="sm">Post the first one</Button>}>
-            Bounties appear here as soon as someone posts one.
+          <EmptyState icon={<Inbox size={22} />} title={d.overlays.emptyTitle} action={<Button size="sm">{d.overlays.postFirst}</Button>}>
+            {d.overlays.emptyBody}
           </EmptyState>
         </div>
-        <Dialog open={dialog} title="Submitting your answer" onClose={() => setDialog(false)} footer={<Button onClick={() => setDialog(false)}>Done</Button>}>
+        <Dialog open={dialog} title={d.overlays.dialogTitle} onClose={() => setDialog(false)} footer={<Button onClick={() => setDialog(false)}>{t.txflow.done}</Button>}>
           <ol className="ds-tasks">
-            <li className="ds-task ds-task--done"><span className="ds-task__icon">✓</span><span className="ds-task__title">Reserve your spot</span></li>
-            <li className="ds-task ds-task--active"><span className="ds-task__icon"><span className="ds-spinner" /></span><div className="stack"><span className="ds-task__title">Publish your circuit</span><span className="ds-task__hint">Confirm in your wallet…</span></div></li>
-            <li className="ds-task ds-task--pending"><span className="ds-task__icon">3</span><span className="ds-task__title">Reveal your answer</span></li>
+            <li className="ds-task ds-task--done"><span className="ds-task__icon">✓</span><span className="ds-task__title">{t.solve.steps.reserve}</span></li>
+            <li className="ds-task ds-task--active"><span className="ds-task__icon"><span className="ds-spinner" /></span><div className="stack"><span className="ds-task__title">{t.solve.steps.publish}</span><span className="ds-task__hint">{t.txflow.confirmInWallet}</span></div></li>
+            <li className="ds-task ds-task--pending"><span className="ds-task__icon">3</span><span className="ds-task__title">{t.solve.steps.reveal}</span></li>
           </ol>
         </Dialog>
       </Section>

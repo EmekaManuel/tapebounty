@@ -11,13 +11,16 @@ import './app.css'
 import App from './App'
 import { WalletProvider } from './lib/wallet'
 import { TxFlowProvider } from './lib/txflow'
+import { LanguageProvider } from './i18n/context'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <WalletProvider>
-      <TxFlowProvider>
-        <App />
-      </TxFlowProvider>
-    </WalletProvider>
+    <LanguageProvider>
+      <WalletProvider>
+        <TxFlowProvider>
+          <App />
+        </TxFlowProvider>
+      </WalletProvider>
+    </LanguageProvider>
   </StrictMode>,
 )
