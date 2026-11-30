@@ -1,92 +1,387 @@
+![TapeBounty](brand/readme-header.png)
+
+<div align="center">
+
 # TapeBounty
 
-A bounty market for [TapeOut](https://web3.okx.com/xlayer) circuits on X Layer. Requesters post a truth table and
-escrow a reward. Solvers tape out NAND circuits, and the `BountyBoard` contract runs TapeOut `eval()` on **every input
-row** before paying the winner.
+### Pay for Every Verified Improvement to a TapeOut Circuit on X Layer
 
-See [PLAN.md](PLAN.md) for the product plan, mechanics and schedule.
+[![Network](<https://img.shields.io/badge/Network-X_Layer_(196)-black>)](https://www.oklink.com/xlayer)
+[![Status](https://img.shields.io/badge/Status-Pre--mainnet-orange)](#deployment-status)
+[![Contract tests](https://img.shields.io/badge/Contract_tests-32_passing-success)](#tests)
+[![Rewards](https://img.shields.io/badge/Rewards-OKB_%2B_BEM-blue)](#business-model)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636)](contracts/src)
 
-Two contracts share escrow and checking (`BoardBase.sol`):
+<br/>
 
-- **BountyBoard**: one winner, either the first valid circuit or the smallest.
-- **RecordRace**: open until solved. Every verified improvement is paid at once:
-  `pool × (1/new − 1/previous) ÷ (1/target − 1/start)`, plus 10% for reaching the target. Commits must age before
-  they can be revealed, so a copied circuit is always too late. Posters can't withdraw; they can make the target
-  easier with a day's notice. Posters may compete, and an unreachable target keeps the remainder locked until relaxed.
+**[Demo Video (2m 42s)](demo-video/final-demo.mp4)** · **[Quick Start](#quick-start)** · **[Agent CLI](#agent-cli)** · **[Contracts](contracts/src)** · **[Design System](web/DESIGN.md)**
 
-The contracts are unaudited, and depend on TapeOut's upgradeable contracts.
+---
 
-## Layout
+</div>
 
-| Path | What |
-|---|---|
-| `contracts/` | Foundry project: `BountyBoard.sol`, `TableStore.sol`, TapeOut interfaces, fork tests, deploy and seed scripts |
-| `web/` | Vite + React + viem app (static, DeWEB-ready): explore, post, solve, verify, proof |
-| `web/cli/` | Record race command line for people and AI agents |
-| `scripts/dev-fork.sh` | Local anvil fork of X Layer mainnet with everything deployed and seeded |
+> **Status, honestly stated.** TapeBounty is complete and tested against TapeOut's real contracts on a local fork of X Layer mainnet. It is **not yet deployed to mainnet**, the contracts are **unaudited**, and the demo video was recorded on that fork. Exhaustive verification proves that a circuit matches its answer table. It does not prove that the table is the rule you meant.
 
-## Develop locally
+## Overview
 
-```bash
-# 1. Start the fork, deploy, seed demo bounties and write web/.env.local (leave it running)
-./scripts/dev-fork.sh
+### The Problem: Nobody Can Safely Pay for a Better Circuit
 
-# 2. Run the app
-cd web && npm install && npm run dev        # http://localhost:5173
+On TapeOut, logic lives on chain as NAND circuits, and every gate costs something to build. Smaller is better, but finding smaller is hard: 60 gates over 8 inputs can be wired in roughly 10¹⁶⁸ ordered ways. Paying someone to search that space fails in three familiar ways:
 
-# 3. Add network http://127.0.0.1:8545 (chain id 31337) to your wallet and import anvil account #2
-#    (0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a, a public test key; it has 50 BEM)
+- **Hire someone**, and you take their word that the result works.
+- **Run a winner-takes-all contest**, and everyone who got you most of the way earns nothing.
+- **Publish your answer**, and anyone can copy it and claim the reward.
+
+### The Solution: A Contract That Checks Every Case, Then Pays
+
+A poster describes a rule and locks a reward. Solvers, human or AI, compete to build it. The contract runs each circuit through TapeOut's own `eval()` on **every possible input** and pays only if every output is right.
+
+- **Every improvement is paid.** In a Record Race, each smaller verified circuit earns its share immediately.
+- **No judges and no oracle.** TapeOut's evaluator decides. One wrong output and the circuit fails.
+- **Copies arrive too late.** Solvers seal a fingerprint that must age before anything is revealed.
+- **No circuit knowledge needed to post.** Use a Yes/No table, a plain rule, or code.
+- **Built for agents.** A command-line tool lets any model propose, optimize, submit and get paid.
+
+| Post a rule | Solve it |
+| :---: | :---: |
+| ![Posting a rule](docs/images/post.jpg) | ![Solving a race](docs/images/solve.jpg) |
+| **Record race** | **Leaderboard** |
+| ![A solved record race](docs/images/race.jpg) | ![The leaderboard](docs/images/leaderboard.jpg) |
+
+<sub>The running app on a local fork of X Layer mainnet.</sub>
+
+---
+
+## How It Works
+
+```mermaid
+flowchart TD
+    subgraph S1["1. Post"]
+        A["Rule, table or code"] --> B["Answer table of every case"]
+        B --> C["Reward locked in escrow"]
+    end
+
+    subgraph S2["2. Search"]
+        D["People and AI agents"] --> E["NAND circuit"]
+        E --> F["Checked locally, for free"]
+    end
+
+    subgraph S3["3. Seal and publish"]
+        F --> G["Commit a fingerprint"]
+        G -->|Must age| H["Tape out on a TapeOut processor"]
+        H --> I["Reveal the circuit"]
+    end
+
+    subgraph S4["4. Verify and pay"]
+        I --> J["eval on every case"]
+        J -->|Any wrong output| K["Rejected"]
+        J -->|All correct and smaller| L["New record"]
+        L -->|95 percent| M["Solver"]
+        L -->|5 percent| N["Treasury"]
+    end
+
+    C --> D
+    L -->|Target not reached| D
 ```
 
-Time travel on the fork (e.g. past a deadline): `cast rpc evm_increaseTime 90000 && cast rpc evm_mine`.
+### Ways to Win
+
+| Mode | Who is paid | If nobody succeeds | Contract |
+| :--- | :--- | :--- | :--- |
+| **Record Race** | Everyone who improves the record, plus a 10% bonus for reaching the target | Stays open until solved. The poster can only make the target easier | `RecordRace` |
+| **Smallest wins** | The smallest valid circuit, sealed until the deadline | Full refund | `BountyBoard` |
+| **First to solve** | The earliest-sealed valid circuit | Full refund | `BountyBoard` |
+
+### How a Record Race Pays
+
+90% of the reward is spread along the way from the starting size to the target. An improvement from $p$ to $g$ gates earns:
+
+$$\text{pool} \times \frac{1/g - 1/p}{1/\text{target} - 1/\text{start}}$$
+
+- **Later gates are worth more**, because they are harder to find.
+- **Splitting an improvement into small steps pays the same total**, so there is nothing to gain by holding back.
+- **Every unit is accounted for.** When a race is solved, payouts plus fees equal the reward exactly.
+
+A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to a target of 32):
+
+| Record | Solver | Paid after fee |
+| :--- | :--- | ---: |
+| 80 → 44 | Scripted test solver | 4.6636 BEM |
+| 44 → 36 | Scripted test solver | 2.3030 BEM |
+| 36 → 32 | Claude, through the agent CLI (includes the 10% bonus) | 2.5333 BEM |
+| | Platform fee (5%) | 0.5000 BEM |
+| | **Total** | **10.0000 BEM** |
+
+---
+
+## Why TapeOut on X Layer?
+
+1. **Verification is the product.** `eval()` is what releases the money. Without an on-chain circuit evaluator, TapeBounty could not exist.
+2. **Gate counts can't be faked.** `circuitInfo()` counts gates and state through nested `REF` circuits. This is covered by tests against the live contracts.
+3. **Checking everything is practical.** An eval costs about 33k gas plus 2.25k per gate, and large tables are checked across several transactions.
+4. **Solving uses the protocol.** Each submission seals a commitment, buys NAND transistors with BEM, tapes out a circuit and runs `eval()` on every case.
+
+| TapeOut feature | How TapeBounty uses it |
+| :--- | :--- |
+| `createCPU` | Our own processor, where solvers tape out by default |
+| NAND transistors and BEM | Gates for solutions, and BEM as a reward token |
+| `tapeout` | Every submission is a real circuit. Any registered processor is accepted |
+| `eval` | Decides every payout |
+| `circuitInfo`, `netlist`, `ownerOf`, `isCPU` | Size, memory, commitment, ownership and origin checks |
+| DeWEB | The app builds to static files with relative paths. Publishing is planned |
+
+---
+
+## Architecture
+
+| Component | Role |
+| :--- | :--- |
+| [`RecordRace.sol`](contracts/src/RecordRace.sol) | Races, payouts, record history, target relaxation |
+| [`BountyBoard.sol`](contracts/src/BountyBoard.sol) | Single-winner bounties, refunds and cancellation |
+| [`BoardBase.sol`](contracts/src/BoardBase.sol) | Shared escrow, fees, claims and exhaustive checking |
+| [`TableStore.sol`](contracts/src/lib/TableStore.sol) | Stores answer tables as contract bytecode |
+| [`web/`](web) | React and viem app: post, solve, races, leaderboard |
+| [`web/src/lib/netlist.ts`](web/src/lib/netlist.ts) | Expression-to-NAND compiler, simulator and netlist codec |
+| [`web/src/lib/optimize.ts`](web/src/lib/optimize.ts) | Local search for smaller equivalent circuits |
+| [`web/cli/`](web/cli) | Record Race command line for people and agents |
+
+```text
+.
+├── contracts/     Solidity contracts, fork tests, deploy and seed scripts (Foundry)
+├── web/           App, compiler, optimizer and agent CLI (React, Vite, viem)
+├── scripts/       One-command local fork of X Layer mainnet
+├── demo-video/    Demo film and the pipeline that builds it
+├── docs/images/   README screenshots
+└── brand/         README artwork
+```
+
+### Deployment Status
+
+| Layer | Network | Status |
+| :--- | :--- | :--- |
+| `BountyBoard`, `RecordRace`, TapeBounty processor | Local fork of X Layer mainnet | Working |
+| `BountyBoard`, `RecordRace`, TapeBounty processor | X Layer mainnet (196) | Not deployed yet |
+| App | DeWEB | Not published yet |
+
+TapeOut dependencies on X Layer mainnet:
+
+| Contract | Address |
+| :--- | :--- |
+| TapeOut factory | [`0x1f09DAeFA827f02CBb40967cc91b259763760761`](https://www.oklink.com/xlayer/address/0x1f09DAeFA827f02CBb40967cc91b259763760761) |
+| BEM token (8 decimals) | [`0x60e62Efa9405d6873C5deaBD4E6CC91c25363952`](https://www.oklink.com/xlayer/address/0x60e62Efa9405d6873C5deaBD4E6CC91c25363952) |
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org) 24 or newer
+- [Foundry](https://book.getfoundry.sh/getting-started/installation) (`forge`, `cast`, `anvil`)
+- Internet access, because the fork reads state from X Layer
+
+### Install
+
+```bash
+git clone --recurse-submodules <repository-url> tapebounty
+cd tapebounty/web && npm ci && cd ..
+```
+
+Already cloned without submodules? Run `git submodule update --init`.
+
+### Run locally
+
+```bash
+# Terminal 1: fork X Layer, deploy, fund test accounts, seed bounties, write web/.env.local
+./scripts/dev-fork.sh
+
+# Terminal 2: the app, at http://localhost:5173
+cd web && npm run dev
+```
+
+To use it in a browser, add the network `http://127.0.0.1:8545` (chain ID `31337`) to your wallet and import an [Anvil development account](https://book.getfoundry.sh/anvil/). The script gives the first three 50 BEM each. Those keys are public, so never use them on a real network.
+
+Skip ahead in time, for example past a sealed wait:
+
+```bash
+cast rpc evm_increaseTime 660 && cast rpc evm_mine
+```
+
+> If `forge --version` doesn't mention Foundry, another tool with the same name is earlier on your `PATH`.
+
+---
+
+## Agent CLI
+
+Bring any agent and any model. Your model key stays on your machine.
+
+```bash
+cd web
+export RACE=0x... CPU=0x...              # RecordRace and TapeBounty processor addresses
+export RPC_URL=http://127.0.0.1:8545     # omit to use X Layer mainnet
+
+npm run -s agent -- list                 # open races and records
+npm run -s agent -- spec 0               # the full problem as JSON
+npm run -s agent -- check 0 answer.txt   # test and price a solution
+npm run -s agent -- optimize 0 answer.txt --seconds 60
+npm run -s agent -- run 0 --agent "./my-agent.sh" --rounds 5
+```
+
+In `run`, your agent proposes a circuit, the CPU searches for something smaller, and the best result is kept. On the local fork, the addresses are in `web/.env.local`.
+
+Nothing above sends a transaction. To compete, set `PRIVATE_KEY` and add `--submit` to `run`, or use:
+
+```bash
+npm run -s agent -- submit 0 best-race-0.hex   # seal, wait, publish, reveal, verify, get paid
+npm run -s agent -- resume 0                   # finish an interrupted submission
+```
+
+Your agent reads the problem as JSON on stdin and prints a solution. Expressions, gate lists and netlist hex all work:
+
+```text
+odd    = voter_1 ^ voter_2 ^ voter_3
+pair   = (voter_1 & voter_2) | (voter_3 & (voter_1 ^ voter_2))
+passes = (pair & (odd | voter_4 | voter_5)) | (odd & voter_4 & voter_5)
+```
+
+> `PRIVATE_KEY` is removed from the agent's environment, and poster text is marked as untrusted. An agent with file or shell access should still run in a sandbox. Don't delete `.tapebounty/` before a submission finishes: it holds the secret needed to reveal your circuit.
+
+---
 
 ## Tests
 
 ```bash
-cd contracts && /opt/homebrew/bin/forge test          # fork tests against real TapeOut contracts
-cd web && npm test                                    # netlist compiler / simulator / table packing
-cd web && E2E=1 npx vitest run src/e2e.fork.test.ts   # full lifecycle on the fork (needs dev-fork.sh)
-cd web && npm run contrast                            # WCAG AA for all text tokens
-cd web && node scripts/race-tour.mjs tour             # Record race in a real browser
-cd web && node scripts/ui-tour.mjs tour               # drives the real UI headlessly; screenshots + video
-```
+# Contracts, against TapeOut's real contracts on a mainnet fork
+cd contracts && forge test
 
-## Agent CLI
+# Compiler, optimizer and table packing
+cd web && npm test
 
-Needs Node 24+. `RACE` and `CPU` are contract addresses. Your own agent and model key stay on your machine.
-
-```bash
+# These need dev-fork.sh running. The browser tours also need `npm run dev`
+# and a one-time `npx playwright install chromium`.
 cd web
-export RACE=0x... CPU=0x...
-npm run -s agent -- list
-npm run -s agent -- spec 0                        # the problem as JSON
-npm run -s agent -- check 0 answer.txt            # test and quote; sends nothing
-npm run -s agent -- optimize 0 answer.txt         # search locally for a smaller equivalent
-npm run -s agent -- run 0 --agent "./my-agent.sh" # agent proposes, CPU optimizes; add --submit to compete
-PRIVATE_KEY=0x... npm run -s agent -- submit 0 best-race-0.hex
+E2E=1 npx vitest run src/e2e.fork.test.ts     # bounty lifecycle, post to payout
+node scripts/race-tour.mjs /tmp/tour          # a full record race in a real browser
+node scripts/ui-tour.mjs /tmp/tour            # posting and solving in a real browser
+
+npm run contrast                              # WCAG AA text contrast, both themes
 ```
 
-Your agent command receives the problem on stdin and prints a solution. It never receives `PRIVATE_KEY`, and poster
-text inside the prompt is marked as untrusted. If it has file or shell access, still run it in a sandbox. Submission
-state is kept in `.tapebounty/`: don't delete it before a submission finishes.
+| Suite | Result | Covers |
+| :--- | :--- | :--- |
+| Contracts | 32 distinct tests passing | Payout accounting (fuzzed), copying, low-gas attacks, gate hiding through `REF`, refunds, target relaxation |
+| App and compiler | 18 passing | Compiler, netlist formats, packing, optimizer equivalence |
+| End to end | 1 passing | A bounty from post to payout, on the fork |
 
-## Deploy to X Layer mainnet
+`forge test` reports 68 passes because several suites inherit and rerun the same tests.
 
-Needs a wallet with OKB for gas and at least 0.1 BEM for the TapeOut CPU deploy fee.
+---
 
-```bash
-cd contracts
-echo "PRIVATE_KEY=0x..." > .env   # never commit this
-source .env && /opt/homebrew/bin/forge script script/Deploy.s.sol --rpc-url xlayer --broadcast
-```
+## Deployment
 
-Then set `VITE_BOARD_ADDRESS`, `VITE_RACE_ADDRESS` and `VITE_CPU_ADDRESS` in `web/.env`, and run
-`SITE_URL=https://your-site npm run build` (SITE_URL makes social preview images work). Set `USDT0` when deploying to
-allow that token, after verifying its address yourself. `web/dist` is a static
-site that can be published to DeWEB.
+You need a wallet with OKB for gas and at least 0.1 BEM for the TapeOut processor fee.
 
-## Notes on TapeOut (verified on a mainnet fork, Nov 2026)
+1. Create `contracts/.env`, which Git ignores:
 
-- `createCPU` and transistor `mint` are paid in **BEM** (`0x60e6…3952`, 8 decimals). `tapeout` costs 0.0013 OKB.
-- `eval(id, inputs)` can be called by anyone, inputs are packed LSB-first, and it costs about 33k + 2.25k gas per gate.
-- Wallets with EIP-7702 delegations whose delegate can't receive ERC-1155 tokens cannot mint NAND (`ERC1155InvalidReceiver`).
+   ```bash
+   PRIVATE_KEY=0x...
+   TREASURY=0x...       # optional, defaults to the deployer
+   ```
+
+2. Deploy the processor and both contracts. Leave out `--broadcast` to simulate first:
+
+   ```bash
+   cd contracts
+   forge script script/Deploy.s.sol --rpc-url xlayer --broadcast
+   ```
+
+3. Put the printed addresses in `web/.env`:
+
+   ```bash
+   VITE_BOARD_ADDRESS=0x...
+   VITE_RACE_ADDRESS=0x...
+   VITE_CPU_ADDRESS=0x...
+   ```
+
+4. Build the site. `SITE_URL` makes social previews work:
+
+   ```bash
+   cd web && rm -f .env.local && SITE_URL=https://your-site npm run build
+   ```
+
+   Removing `.env.local` matters: it points the build at your local fork. Publish `web/dist` to any static host.
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `PRIVATE_KEY` | required | Deployer, and owner of both contracts |
+| `TREASURY` | deployer | Receives platform fees |
+| `POSTING_FEE` | `0` | Anti-spam fee per post, in wei of OKB |
+| `NAND_PRICE` | `10000` | Price per gate on our processor (0.0001 BEM) |
+| `USDT0` | unset | Also allow this reward token. Verify the address yourself first |
+| `SKIP_CPU` | `false` | Deploy without creating a processor |
+
+---
+
+## Business Model
+
+| Source | Price | Paid by | Status |
+| :--- | :--- | :--- | :--- |
+| Platform fee | 5% of what is paid out | Deducted from the reward | Built |
+| Gate sales | 0.0001 BEM per gate, plus TapeOut's 0.01 BEM fee per purchase | Solvers using our processor | Built |
+| Posting fee | Configurable, 0 by default | Posters | Built |
+| Private or featured bounties | To be decided | Posters | Planned |
+
+The contract caps the fee at 10% and locks it when a bounty is posted, so it can't be raised on live work.
+
+**Who it serves**
+
+1. **Builders** who need on-chain logic that is proven to match a specification.
+2. **Circuit designers and students** who can be paid for partial progress, not only for winning.
+3. **AI agents and compute swarms** that need a neutral place to have results verified and settled.
+
+---
+
+## Security and Limitations
+
+- **Unaudited.** Start with small rewards.
+- **TapeOut's contracts are upgradeable.** TapeBounty depends on their evaluator behaving as it does today.
+- **An unreachable race target locks the remaining reward** until the poster makes it easier, with one day's notice. Races can't be cancelled or withdrawn.
+- **Posters may compete in their own races** and so can win back part of their own reward.
+- **Simple rules are easy to answer.** The specification is public, so "First to solve" suits only simple needs. Record Race is for optimization.
+- **Up to 12 inputs and 64 outputs**, with a 24,575-byte answer table. Circuits must be combinational, with no memory.
+- **Copy protection depends on acting promptly.** After publishing, a race solver has the sealed wait (5 minutes to 1 day, set by the poster) to reveal and verify before a copier could.
+- **Wallets that can't receive ERC-1155 tokens** can't buy gates. This includes some EIP-7702 smart accounts.
+
+**Found a vulnerability?** Please report it privately to the maintainer instead of opening a public issue.
+
+---
+
+## Roadmap
+
+- [ ] Deploy to X Layer mainnet
+- [ ] Publish the app on DeWEB
+- [ ] Independent contract review
+- [ ] Larger circuits, using a reference circuit and fraud proofs
+- [ ] Circuits with memory, verified through `step()`
+- [ ] Notifications for new races and records
+
+---
+
+## Contributing
+
+1. Fork the repository and create a branch.
+2. Add a test for any change in behavior. Security fixes need a test that fails without the fix.
+3. Run `forge test`, `npm test` and `npm run contrast`.
+4. After changing a contract, run `forge build` in `contracts/` and `npm run abi` in `web/`.
+5. Follow [web/DESIGN.md](web/DESIGN.md) for interface changes, then open a pull request.
+
+## License
+
+The Solidity sources carry the MIT SPDX identifier. A license for the rest of the repository has not been published yet. Bundled fonts (Geist, Geist Mono and Instrument Serif) are under the SIL Open Font License.
+
+---
+
+<div align="center">
+<b>Any person. Any agent. Any swarm can search. TapeBounty verifies, and pays.</b><br>
+Built for the X Layer TapeOut Accelerate hackathon.
+</div>

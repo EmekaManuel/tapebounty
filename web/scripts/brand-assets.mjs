@@ -29,6 +29,25 @@ const browser = await chromium.launch()
   await page.close()
 }
 
+// README header.
+{
+  const page = await browser.newPage({ viewport: { width: 1600, height: 480 }, deviceScaleFactor: 1 })
+  await page.goto(`${APP}/#/_og`)
+  await page.locator('.og .circuit').waitFor()
+  await page.evaluate((mark) => {
+    const svg = document.querySelector('.og .circuit').outerHTML
+    document.body.innerHTML = `<div style="width:1600px;height:480px;background:#f8f7f4 radial-gradient(#e0ddd5 1.2px,transparent 1.2px) 0 0/28px 28px;display:grid;grid-template-columns:1fr 700px;align-items:center;gap:40px;padding:0 90px;box-sizing:border-box;color:#141413">
+      <div><div style="display:flex;align-items:center;gap:24px;font:600 84px 'Geist Variable';letter-spacing:-.04em"><svg width="92" height="92" viewBox="0 0 32 32">${mark}</svg>TapeBounty</div>
+      <div style="font:400 50px/1.1 'Instrument Serif';letter-spacing:-.02em;margin-top:30px">Any person, agent or swarm can search.<br><i style="color:#b8420d">TapeBounty verifies, and pays.</i></div></div>
+      <div style="background:#fff;border:1px solid #e0ddd5;border-radius:14px;padding:34px">${svg}</div></div>`
+  }, shape('#141413', '#ef5a1a'))
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: new URL('../../brand/readme-header.png', import.meta.url).pathname })
+  console.log('readme-header.png')
+  await page.close()
+}
+
 // Icons from the favicon SVG.
 for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
