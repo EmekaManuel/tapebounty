@@ -364,7 +364,7 @@ export function compileExpressions(src: string, nIn: number, nOut: number, names
  * root is emitted last. If that isn't possible (the root is an input or constant, is shared, or is used by
  * later gates), it appends a 2-gate buffer instead.
  */
-function placeOutputsLast(els: Element[], base: number, roots: number[]): Element[] {
+export function placeOutputsLast(els: Element[], base: number, roots: number[]): Element[] {
   const n = els.length
   // Keep only gates reachable from the outputs (dead-code elimination).
   const live = new Set<number>()
@@ -383,12 +383,8 @@ function placeOutputsLast(els: Element[], base: number, roots: number[]): Elemen
     const e = els[i] as { a: number; b: number }
     for (const x of new Set([e.a, e.b])) usedBy.set(x, (usedBy.get(x) ?? 0) + 1)
   }
-  const seen = new Set<number>()
-  const deferrable = roots.map((r) => {
-    const ok = r >= base && !seen.has(r) && !usedBy.get(r)
-    seen.add(r)
-    return ok
-  })
+  // A root used by two outputs can't be deferred: the second output needs it placed earlier.
+  const deferrable = roots.map((r) => r >= base && !usedBy.get(r) && roots.indexOf(r) === roots.lastIndexOf(r))
   const deferred = new Set(roots.filter((_, k) => deferrable[k]))
 
   const remap = new Map<number, number>()

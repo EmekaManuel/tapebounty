@@ -54,6 +54,10 @@ describe('expression compiler', () => {
     check('out0 = a ^ b; out1 = a', 2, 2, '[bits[0]^bits[1], bits[0]]')
   })
 
+  it('two outputs sharing one gate', () => {
+    check('out0 = a ^ b; out1 = a ^ b', 2, 2, '[bits[0]^bits[1], bits[0]^bits[1]]')
+  })
+
   it('double negation folds away', () => {
     expect(compileExpressions('out = ~~(a & b)', 2, 1)).toHaveLength(2)
   })
