@@ -2,13 +2,14 @@ import React from 'react'
 import { AbsoluteFill, Easing, Sequence, random } from 'remotion'
 import records from '../../assets/footage/final-netlist.json'
 import agentLog from '../../assets/footage/cli-agent.json'
-import { C, Caption, Footage, Glow, Grid, Line, Mark, Rise, Schematic, ease, inOut, mix, mono, parse, sans, serif, useT } from './kit'
+import { C, Caption, Footage, Glow, Grain, Grid, Line, Mark, Rise, Schematic, ease, inOut, mix, mono, parse, sans, serif, useT } from './kit'
 import { SLOTS, at, f } from './timing'
 
 const FINAL = parse(records[2].netlist)
 const Abs: React.FC<{ x?: number; y?: number; r?: number; b?: number; w?: number; style?: React.CSSProperties; children?: React.ReactNode }> = ({ x, y, r, b, w, style, children }) => <div style={{ position: 'absolute', left: x, top: y, right: r, bottom: b, width: w, ...style }}>{children}</div>
 const Paper: React.FC<{ children: React.ReactNode }> = ({ children }) => <AbsoluteFill style={{ background: C.paper }}><Grid o={0.6} />{children}</AbsoluteFill>
-const Night: React.FC<{ children: React.ReactNode }> = ({ children }) => <AbsoluteFill style={{ background: C.night, color: '#eceae4' }}><Glow color="rgba(239,90,26,.10)" y={60} r={60} /><Grid dark o={0.8} />{children}</AbsoluteFill>
+const Drift: React.FC<{ k?: number; children: React.ReactNode }> = ({ k = 0.0042, children }) => { const t = useT(); return <AbsoluteFill style={{ transform: `scale(${1 + t * k})`, transformOrigin: '50% 48%' }}>{children}</AbsoluteFill> }
+const Night: React.FC<{ children: React.ReactNode }> = ({ children }) => <AbsoluteFill style={{ background: C.night, color: '#eceae4' }}><Glow color="rgba(239,90,26,.10)" y={60} r={60} /><Grid dark o={0.8} />{children}<Grain /></AbsoluteFill>
 
 // ------------------------------------------------------------ 1. hook
 const COLS = 12, PER = 5
@@ -77,7 +78,7 @@ export const Problem: React.FC = () => {
   const head: React.CSSProperties = { ...serif, fontSize: 54 }, sub: React.CSSProperties = { ...sans, fontSize: 25, color: C.mute, marginTop: 14, lineHeight: 1.35 }
   const every = at('problem', 'every')
   return (
-    <Paper>
+    <Paper><Drift k={0.0026}>
       <Rise at={0} d={0.01} y={0} out={every - 0.35} style={{ position: 'absolute', left: 150, top: 400 }}>
         <Line at={0.1} style={{ ...serif, fontSize: 128 }}>On TapeOut, logic lives</Line>
         <Line at={at('problem', 'lives')} style={{ ...serif, fontSize: 128, fontStyle: 'italic', color: C.mute }}>on chain, as circuits.</Line>
@@ -105,7 +106,7 @@ export const Problem: React.FC = () => {
         </div>
       </div>
       <Rise at={hire - 0.2} style={{ position: 'absolute', left: 150, top: 130, ...serif, fontSize: 74 }}>Three ways to pay for it. <i style={{ color: C.mute }}>Three ways to lose.</i></Rise>
-    </Paper>
+    </Drift></Paper>
   )
 }
 
@@ -117,7 +118,7 @@ export const Reveal: React.FC = () => {
   return (
     <Paper>
       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 46, opacity: 1 - out, transform: `scale(${1 + out * 0.08})` }}>
-        <Mark size={230} at={0.15} />
+        <Mark size={230} at={-0.15} />
         <div style={{ overflow: 'hidden', padding: '20px 10px 30px 0' }}><div style={{ ...sans, fontSize: 190, fontWeight: 600, letterSpacing: '-0.04em', transform: `translateX(${(1 - mix(t, name - 0.25, name + 0.55)) * -105}%)` }}>TapeBounty</div></div>
       </AbsoluteFill>
       {t > post - 0.1 && <Shift by={post - 0.1}><Footage scene="home" tilt cursor={false} enter={1} cues={[[0, 'top'], [2.6, 2.05], [4.6, 'list'], [20, 'list']]} cam={[[0, 800, 450, 1], [2.2, 1074, 400, 1.35], [3.6, 800, 450, 1]]} /></Shift>}
@@ -153,7 +154,7 @@ export const Seal: React.FC = () => {
   const [fp, age, so] = [at('seal', 'fingerprint'), at('seal', 'age'), at('seal', 'so')]
   return (
     <Paper>
-      <Footage scene="solve" enter={0.01} cues={[[0, 'right'], [fp - 0.3, 11.2], [age - 0.6, 'sealed'], [age, 'waiting'], [20, 'waiting']]} cam={[[0, 610, 370, 1.5], [fp - 0.4, 800, 450, 1.35], [age, 600, 260, 1.5]]} spot={[{ box: 'waiting', from: age + 0.2, to: so - 0.1 }]}>
+      <Footage scene="solve" enter={0} cues={[[0, 'right'], [fp - 0.3, 11.2], [age - 0.6, 'sealed'], [age, 'waiting'], [20, 'waiting']]} cam={[[0, 610, 370, 1.5], [fp - 0.4, 800, 450, 1.35], [age, 600, 260, 1.5]]} spot={[{ box: 'waiting', from: age + 0.2, to: so - 0.1 }]}>
         <Rise at={so - 0.05} y={30} style={{ position: 'absolute', right: 60, bottom: 70, width: 760, background: C.white, borderRadius: 16, border: `1px solid ${C.line}`, padding: '34px 44px', boxSizing: 'border-box', boxShadow: '0 30px 90px rgba(20,20,19,.25)' }}>
           {[['Author', C.ink, 0, 1], ['Copier', C.red, 0.62, 1]].map(([n, c, s], i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', height: 70, ...sans, fontSize: 25 }}>{n as string}
@@ -171,7 +172,7 @@ export const Check: React.FC = () => {
   const [pub, ev, one, all, spot] = [at('check', 'publish'), at('check', 'eval'), at('check', 'one'), at('check', 'all'), at('check', 'paid')]
   return (
     <Paper>
-      <Footage scene="solve" enter={0.01} cues={[[0, 'ready'], [pub + 0.6, 20.9], [ev - 0.2, 27], [one, 34], [all, 41], [spot - 0.2, 'paid'], [20, 'paid']]} cam={[[0, 600, 260, 1.5], [pub + 1.2, 800, 450, 1.7]]} />
+      <Footage scene="solve" enter={0} cues={[[0, 'ready'], [pub + 0.6, 20.9], [ev - 0.2, 27], [one, 34], [all, 41], [spot - 0.2, 'paid'], [20, 'paid']]} cam={[[0, 600, 260, 1.5], [pub + 1.2, 800, 450, 1.7]]} />
       <Caption items={[[0.2, <>Ten minutes later: <i>publish.</i></>], [at('check', 'contract'), <>TapeOut’s own <span style={{ color: C.orange }}>eval()</span> on every case.</>], [one, 'One wrong output, and it fails.'], [all, <>All correct? <i>Paid on the spot.</i></>]]} note="Local fork of X Layer mainnet. Sealed wait fast-forwarded and network waits trimmed" />
     </Paper>
   )
@@ -193,7 +194,7 @@ export const Race: React.FC = () => {
   const steps = [{ g: 80, at: every }, { g: 44, at: a, paid: records[0].paid, saved: 36 }, { g: 36, at: b, paid: records[1].paid, saved: 8 }]
   const X = (i: number) => 250 + i * 500, Y = (g: number) => 300 + ((80 - g) / 48) * 520
   return (
-    <Paper>
+    <Paper><Drift k={0.0034}>
       <Rise at={0.2} style={{ position: 'absolute', left: 150, top: 84, ...serif, fontSize: 86 }}>Every improvement <i style={{ color: C.orange }}>gets paid.</i></Rise>
       <svg width={1920} height={1080} style={{ position: 'absolute' }}>
         {[70, 60, 50, 40].map((g) => <g key={g} opacity={mix(t, 0.4, 1)}><line x1={150} x2={1770} y1={Y(g)} y2={Y(g)} stroke={C.line} strokeWidth={1.5} /><text x={150} y={Y(g) - 10} style={mono} fontSize={18} fill={C.subtle}>{g} gates</text></g>)}
@@ -210,7 +211,7 @@ export const Race: React.FC = () => {
         {steps.slice(1).map((s, i) => { const v = s.paid! / s.saved!; const p = mix(t, small + 0.3 + i * 0.5, small + 1.1 + i * 0.5); return <div key={i} style={{ marginTop: 24 }}><div style={{ ...sans, fontSize: 23, display: 'flex', justifyContent: 'space-between' }}><span>{i ? '44 → 36' : '80 → 44'}</span><b style={{ ...mono, fontWeight: 500 }}>{(v * p).toFixed(2)} BEM</b></div><div style={{ height: 14, marginTop: 10, borderRadius: 4, width: `${(v / 0.3) * 100 * p}%`, background: i ? C.orange : C.ink }} /></div> })}
       </Rise>
       <Abs x={150} b={48} style={{ ...mono, fontSize: 17, color: C.subtle }}>Race #0, “Shrink the 4-bit adder”. Figures read from the contract on the local fork, after the 5% fee</Abs>
-    </Paper>
+    </Drift></Paper>
   )
 }
 
@@ -222,7 +223,7 @@ export const Agent: React.FC = () => {
   const typed = cmd.slice(0, Math.floor(mix(t, 0.5, 2.0, 0, cmd.length, (x) => x)))
   const when = [at('agent', 'circuit') + 0.3, at('agent', 'smaller') + 0.2, at('agent', 'seals') + 0.1, at('agent', 'seals') + 0.45, at('agent', 'publishes'), at('agent', 'publishes') + 0.4, at('agent', 'publishes') + 0.75, at('agent', 'collects') - 0.1, at('agent', 'collects') + 0.15, at('agent', 'collects') + 0.45]
   return (
-    <Night>
+    <Night><Drift k={0.003}>
       <Rise at={0.2} style={{ position: 'absolute', left: 180, top: 84, ...serif, fontSize: 86 }}>AI agents <i style={{ color: C.hot }}>compete too.</i></Rise>
       <div style={{ position: 'absolute', left: 180, top: 236, width: 1010, height: 690, borderRadius: 16, background: '#161615', border: '1px solid #34322e', boxShadow: '0 60px 140px rgba(0,0,0,.55)', opacity: mix(t, 0.1, 0.7), transform: `translateY(${(1 - mix(t, 0.1, 0.9)) * 60}px)` }}>
         <div style={{ height: 52, borderBottom: '1px solid #2a2926', display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 24 }}>{[0, 1, 2].map((i) => <i key={i} style={{ width: 13, height: 13, borderRadius: 9, background: '#3a3935' }} />)}<span style={{ ...mono, fontSize: 17, color: '#75726a', marginLeft: 14 }}>tapebounty / web</span></div>
@@ -237,7 +238,7 @@ export const Agent: React.FC = () => {
         <Rise at={at('agent', 'circuit') + 0.5} style={{ ...serif, fontSize: 74, marginTop: 14 }}>36 → <span style={{ color: C.hot }}>32 gates</span></Rise>
       </div>
       <Abs x={180} b={48} style={{ ...mono, fontSize: 17, color: '#928f86' }}>Real output from a real Claude run against the contracts on the local fork. Waits trimmed, command shortened</Abs>
-    </Night>
+    </Drift></Night>
   )
 }
 export const Agent2: React.FC = () => (
@@ -254,13 +255,13 @@ export const Why: React.FC = () => {
   const done = Math.floor(mix(t, tape - 0.1, pay - 0.2, 0, 256, inOut))
   const parts: [string, number, string][] = [['80 → 44', records[0].paid, C.ink], ['44 → 36', records[1].paid, '#57554f'], ['36 → 32', records[2].paid, C.orange], ['5% fee', 10 - records.reduce((s, r) => s + r.paid, 0), '#cfcbc1']]
   return (
-    <Paper>
+    <Paper><Drift k={0.0034}>
       <Abs x={150} y={130}>
         <Line at={j - 0.25} style={{ ...serif, fontSize: 104 }}>No judges.</Line>
         <Line at={o - 0.3} style={{ ...serif, fontSize: 104 }}>No oracle.</Line>
         <Line at={tape - 0.1} style={{ ...serif, fontSize: 104, fontStyle: 'italic', color: C.orange }}>TapeOut decides.</Line>
       </Abs>
-      <Rise at={j} style={{ position: 'absolute', right: 150, top: 136, width: 640 }}>
+      <Rise at={0} style={{ position: 'absolute', right: 150, top: 136, width: 640 }}>
         <svg width={640} height={370}>{Array.from({ length: 256 }, (_, i) => <circle key={i} cx={10 + (i % 32) * 20} cy={10 + Math.floor(i / 32) * 40} r={6.5} fill={i < done ? C.orange : C.white} stroke={i < done ? C.orange : '#cfcbc1'} strokeWidth={1.5} />)}</svg>
         <div style={{ ...mono, fontSize: 22, color: C.mute }}><span style={{ color: C.ink }}>eval()</span> checked {done} of 256 cases</div>
       </Rise>
@@ -270,7 +271,7 @@ export const Why: React.FC = () => {
         <div style={{ display: 'flex', marginTop: 16, ...mono, fontSize: 20, color: C.mute }}>{parts.map(([n, v], i) => <div key={n} style={{ width: `${v * 10}%`, whiteSpace: 'nowrap', opacity: mix(t, pay + 0.4 + i * 0.3, pay + 0.8 + i * 0.3), ...(i === 3 ? { display: 'flex', justifyContent: 'flex-end' } : {}) }}>{n}{i < 3 && ` · ${v.toFixed(2)}`}</div>)}</div>
       </Rise>
       <Rise at={rec} style={{ position: 'absolute', left: 150, bottom: 70, ...serif, fontSize: 44, fontStyle: 'italic', color: C.mute }}>Every record is stored in the contract: solver, gates, payout, circuit.</Rise>
-    </Paper>
+    </Drift></Paper>
   )
 }
 export const Biz: React.FC = () => {
@@ -280,13 +281,13 @@ export const Biz: React.FC = () => {
   const col = (a: number, l: number): React.CSSProperties => ({ position: 'absolute', left: l, top: 150, width: 780, opacity: mix(t, a - 0.15, a + 0.4), transform: `translateY(${(1 - mix(t, a - 0.15, a + 0.6)) * 40 + lift * 170}px) scale(${1 + lift * 0.12})`, transformOrigin: '0 50%' })
   const uses = ['createCPU', 'mint NAND', 'tapeout', 'eval', 'circuitInfo', 'BEM']
   return (
-    <Paper>
+    <Paper><Drift k={0.003}>
       <div style={col(0.2, 150)}><div style={{ ...mono, fontSize: 22, color: C.orange }}>builders</div><div style={{ ...serif, fontSize: 82, marginTop: 14 }}>Need logic<br /><i style={{ color: C.mute }}>that’s proven.</i></div></div>
       <div style={col(des, 1010)}><div style={{ ...mono, fontSize: 22, color: C.orange }}>designers, students, agents</div><div style={{ ...serif, fontSize: 82, marginTop: 14 }}>Get paid to<br /><i style={{ color: C.mute }}>make it smaller.</i></div></div>
       <Rise at={five - 0.5} style={{ position: 'absolute', left: 150, top: 490, width: 780, height: 280, background: C.ink, color: '#fff', borderRadius: 16, padding: 46, boxSizing: 'border-box' }}><div style={{ ...serif, fontSize: 130, lineHeight: 0.9 }}>5%</div><div style={{ ...sans, fontSize: 30, color: '#cfcbc1', marginTop: 26 }}>of what it pays out</div></Rise>
       <Rise at={sells - 0.3} style={{ position: 'absolute', left: 1010, top: 490, width: 760, height: 280, background: C.orange, color: '#fff', borderRadius: 16, padding: 46, boxSizing: 'border-box' }}><svg width={420} height={117}>{[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${i * 98 + 4},58) scale(${mix(t, sells - 0.1 + i * 0.12, sells + 0.4 + i * 0.12, 0, 1, Easing.out(Easing.back(1.7)))})`}><path d="M0,-30 h24 a30,30 0 0 1 0,60 h-24z" fill="none" stroke="#fff" strokeWidth={4} /><circle cx={65} r={8} fill="#fff" /></g>)}</svg><div style={{ ...sans, fontSize: 30, marginTop: 26 }}>gates, from our own TapeOut processor</div></Rise>
       <Abs x={150} y={860} style={{ display: 'flex', gap: 18, alignItems: 'center', ...mono, fontSize: 24, color: C.mute }}><Rise at={sells + 0.1}>Built on TapeOut:</Rise>{uses.map((u, i) => <Rise key={u} at={sells + 0.2 + i * 0.12} y={12}><span style={{ border: `1px solid ${C.line}`, background: C.white, padding: '12px 20px', borderRadius: 8, color: C.ink }}>{u}</span></Rise>)}</Abs>
-    </Paper>
+    </Drift></Paper>
   )
 }
 

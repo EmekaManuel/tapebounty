@@ -6,9 +6,9 @@ export const FPS = 60
 export const f = (s: number) => Math.round(s * FPS)
 /** [line, pause before it, tail after it]. Each entry is one scene. */
 const PLAN: [string, number, number][] = [
-  ['hook1', 0.9, 0.35], ['hook2', 0.25, 0.9], ['problem', 0.4, 0.7], ['reveal', 1.1, 0.6], ['post', 0.4, 0.7], ['solve', 0.35, 0.5],
+  ['hook1', 0.9, 0.35], ['hook2', 0.25, 0.9], ['problem', 0.4, 0.7], ['reveal', 1.0, 0.6], ['post', 0.4, 0.7], ['solve', 0.35, 0.5],
   ['seal', 0.3, 0.6], ['check', 0.3, 0.6], ['circuit', 0.3, 0.8], ['race', 0.4, 0.7], ['agent', 0.4, 0.4], ['agent2', 0.25, 0.9],
-  ['why', 0.4, 0.8], ['biz', 0.4, 0.7], ['close', 0.8, 3.0],
+  ['why', 0.3, 0.8], ['biz', 0.4, 0.7], ['close', 0.5, 3.4],
 ]
 export type Slot = { id: string; start: number; dur: number; pre: number; voiceAt: number }
 let t = 0
@@ -19,9 +19,12 @@ for (const [id, pre, post] of PLAN) {
   t += dur
 }
 export const TOTAL = t
-/** Scene-local time at which a word is spoken (nth match of a prefix). */
+/** Scene-local time at which a word is spoken (nth match). */
 export function at(id: string, word: string, n = 0) {
-  const hit = V[id].words.filter(([w]) => w.toLowerCase().replace(/[^a-z0-9']/g, '').startsWith(word))[n]
+  const clean = (w: string) => w.toLowerCase().replace(/[^a-z0-9']/g, '')
+  // Exact matches win, so "so" never finds "somewhere".
+  const exact = V[id].words.filter(([w]) => clean(w) === word)
+  const hit = (exact.length ? exact : V[id].words.filter(([w]) => clean(w).startsWith(word)))[n]
   if (!hit) throw new Error(`${id}: no word "${word}" #${n}`)
   return SLOTS[id].pre + hit[1]
 }

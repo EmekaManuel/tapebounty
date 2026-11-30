@@ -1,6 +1,7 @@
 # TapeBounty demo film
 
-`final-demo.mp4` is the finished film; `final-demo.srt` has captions. See `storyboard.md` and `voiceover-script.md`.
+`final-demo.mp4` is the finished film (1080p60, 2:42). `final-demo-4k.mp4` is the 4K master, kept locally and not
+committed: `SCALE=2 CRF=21 ./pipeline/render.sh`. `final-demo.srt` has captions. See `storyboard.md` and `voiceover-script.md`.
 
 ## Rebuild
 
@@ -16,8 +17,8 @@ python3 pipeline/voice.py                     # 4. narration; unchanged lines ar
 python3 pipeline/music.py                     #    score; delete assets/audio/music.mp3 to regenerate
 python3 pipeline/sfx.py                       #    sound effects, synthesized from scratch
 cd studio && npm install && npm run studio    # 5. edit live
-npm run render && ../pipeline/master.sh       # 6. render, normalize loudness
-python3 ../pipeline/srt.py                    # 7. captions
+cd .. && rm -rf studio/out && ./pipeline/render.sh && ./pipeline/master.sh   # 6. render, normalize loudness
+python3 pipeline/srt.py                       # 7. captions
 ```
 
 ## Edit

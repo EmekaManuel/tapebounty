@@ -1,16 +1,16 @@
 import React from 'react'
 import { AbsoluteFill, Audio, Composition, Sequence, staticFile, useCurrentFrame } from 'remotion'
 import { SCENES } from './scenes'
-import { C, Grain, inOut, mix } from './kit'
+import { C, inOut, mix } from './kit'
 import { FPS, SLOTS, TOTAL, V, at, f } from './timing'
 
-const CUT = 0.45
-/** Scenes overlap slightly. Footage continues through hard cuts; everything else dissolves with a small push. */
+const CUT = 0.6
+/** Scenes overlap slightly. Footage continues through hard cuts; everything else slides in like a sheet of paper. */
 const HARD = new Set(['seal', 'check'])
 const Enter: React.FC<{ hard: boolean; children: React.ReactNode }> = ({ hard, children }) => {
   const t = useCurrentFrame() / FPS
   const p = hard ? 1 : mix(t, 0, CUT, 0, 1, inOut)
-  return <AbsoluteFill style={{ opacity: p }}>{children}</AbsoluteFill>
+  return <AbsoluteFill style={{ transform: p < 1 ? `translateY(${(1 - p) * 100}%)` : undefined, boxShadow: p < 1 ? '0 -30px 80px rgba(0,0,0,.18)' : undefined }}>{children}</AbsoluteFill>
 }
 const abs = (id: string, w: string, n = 0) => SLOTS[id].start + at(id, w, n)
 type Hit = [number, string, number]
@@ -34,7 +34,7 @@ const sfx: Hit[] = [
 const duck = (t: number) => {
   let d = 0
   for (const s of Object.values(SLOTS)) d = Math.max(d, mix(t, s.voiceAt - 0.35, s.voiceAt, 0, 1, inOut) * (1 - mix(t, s.voiceAt + V[s.id].end, s.voiceAt + V[s.id].end + 0.7, 0, 1, inOut)))
-  return (0.34 - 0.2 * d) * mix(t, 0, 0.8) * (1 - mix(t, TOTAL - 2.6, TOTAL - 0.1, 0, 1, inOut))
+  return (0.62 - 0.34 * d) * mix(t, 40, 75, 1, 0.66, inOut) * mix(t, 0, 0.8) * (1 - mix(t, TOTAL - 2.6, TOTAL - 0.1, 0, 1, inOut))
 }
 const Film: React.FC = () => (
   <AbsoluteFill style={{ background: C.night }}>
@@ -43,7 +43,6 @@ const Film: React.FC = () => (
       const tail = i + 1 < all.length && !HARD.has(all[i + 1].id) ? CUT : 0
       return <Sequence key={s.id} name={s.id} from={f(s.start)} durationInFrames={f(s.start + s.dur + tail) - f(s.start)}><Enter hard={i === 0 || HARD.has(s.id)}><Scene /></Enter></Sequence>
     })}
-    <Grain />
     {Object.values(SLOTS).map((s) => <Sequence key={s.id} from={f(s.voiceAt)} layout="none"><Audio src={staticFile(`voice/${s.id}.mp3`)} /></Sequence>)}
     <Audio src={staticFile('audio/music.mp3')} volume={(fr) => duck(fr / FPS)} />
     {sfx.map(([t, n, v], i) => <Sequence key={i} from={Math.max(0, f(t))} durationInFrames={110} layout="none"><Audio src={staticFile(`audio/${n}.wav`)} volume={v} /></Sequence>)}

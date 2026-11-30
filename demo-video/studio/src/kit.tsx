@@ -72,9 +72,10 @@ export const Footage: React.FC<{ scene: string; cues: Cue[]; cam: Cam[]; spot?: 
   let fr = s.frames[0]
   for (const x of s.frames) if (x.t <= st + 0.002) fr = x; else break
   const k = width / VP.w, h = VP.h * k
-  const z = keyed(t, cam, 3)
-  const cx = Math.max(VP.w / 2 / z, Math.min(VP.w - VP.w / 2 / z, keyed(t, cam, 1)))
-  const cy = Math.max(VP.h / 2 / z, Math.min(VP.h - VP.h / 2 / z, keyed(t, cam, 2)))
+  // Continuous slow push and drift: a held shot is never a still.
+  const z = keyed(t, cam, 3) * (1.012 + t * 0.0075)
+  const cx = Math.max(VP.w / 2 / z, Math.min(VP.w - VP.w / 2 / z, keyed(t, cam, 1) + Math.sin(t * 0.5) * 7))
+  const cy = Math.max(VP.h / 2 / z, Math.min(VP.h - VP.h / 2 / z, keyed(t, cam, 2) + Math.cos(t * 0.42) * 5))
   const tf = `translate(${(VP.w / 2 - cx * z) * k}px, ${(VP.h / 2 - cy * z) * k}px) scale(${z})`
   let cur: { x: number; y: number } | undefined, ring = 0
   if (cursor && s.cursor.length) {
@@ -86,7 +87,7 @@ export const Footage: React.FC<{ scene: string; cues: Cue[]; cam: Cam[]; spot?: 
     const c = [...s.cursor].reverse().find((e) => e.click && e.t <= st)
     if (c) ring = Math.max(0, 1 - (st - c.t) / 0.45)
   }
-  const e = mix(t, 0, enter)
+  const e = enter ? mix(t, 0, enter) : 1
   const sp = spot.find((x) => t >= x.from && t < x.to)
   const b = sp && s.boxes[sp.box]
   const so = sp ? mix(t, sp.from, sp.from + 0.4) * (1 - mix(t, sp.to - 0.3, sp.to)) : 0
@@ -174,4 +175,4 @@ export const Schematic: React.FC<{ gates: Gate[]; nIn: number; w: number; h: num
 }
 
 /** A whisper of grain, which also hides gradient banding in the encode. */
-export const Grain: React.FC = () => { const fr = useCurrentFrame(); return <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: 0.045, mixBlendMode: 'overlay', backgroundPosition: `${random(`gx${fr >> 1}`) * 512}px ${random(`gy${fr >> 1}`) * 512}px` }} /> }
+export const Grain: React.FC = () => { const fr = useCurrentFrame(); return <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: 0.03, mixBlendMode: 'soft-light', backgroundPosition: `${random(`gx${fr >> 1}`) * 512}px ${random(`gy${fr >> 1}`) * 512}px` }} /> }
