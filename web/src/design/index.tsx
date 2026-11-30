@@ -188,14 +188,38 @@ export function Progress({ value, max, label }: { value: number; max: number; la
 
 export function Dialog({ open, title, children, onClose, footer }: { open: boolean; title: ReactNode; children: ReactNode; onClose?: () => void; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
+  })
   const id = useId()
   useEffect(() => {
     if (!open) return
-    ref.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return closeRef.current?.()
+      if (e.key !== 'Tab' || !ref.current) return
+      const items = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, textarea')]
+      if (!items.length) {
+        e.preventDefault()
+        return ref.current.focus()
+      }
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      if (e.shiftKey ? at <= 0 : at === -1 || at === items.length - 1) {
+        e.preventDefault()
+        items[e.shiftKey ? items.length - 1 : 0].focus()
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const before = document.activeElement as HTMLElement | null
+    ref.current?.focus()
+    return () => {
+      before?.focus()
+    }
+  }, [open])
   if (!open) return null
   return (
     <div className="ds-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>

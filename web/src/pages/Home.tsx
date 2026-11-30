@@ -50,7 +50,7 @@ export function Home() {
         {[
           ['Every case is checked', 'The contract runs each answer through TapeOut on every possible input. One wrong case and it fails. No judges.'],
           ['The reward is held by code', 'Your reward sits in escrow from the moment you post. It goes to the winner, or back to you.'],
-          ['Answers can’t be copied', 'Solvers seal their answer before publishing it, so the first person to solve it is the one who gets paid.'],
+          ['Copies don’t win', 'Solvers seal their answer before publishing it, so the first person to solve it is the one who gets paid.'],
         ].map(([t, d]) => (
           <div key={t} className="home-point">
             <h3>{t}</h3>

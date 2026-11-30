@@ -42,7 +42,7 @@ export const GLOSSARY = {
   },
   bem: {
     term: 'BEM',
-    short: 'TapeOut’s token. Used to buy the gates your circuit is made of (fractions of a cent per gate).',
+    short: 'TapeOut’s token. Used to buy the gates your circuit is made of.',
     long: 'The TapeOut ecosystem token. Publishing a circuit uses up one NAND gate per gate in your design, and gates are bought with BEM. For a typical bounty this costs well under one BEM.',
   },
   okb: {
@@ -53,7 +53,7 @@ export const GLOSSARY = {
   escrow: {
     term: 'Escrow',
     short: 'The reward is held by the contract, not by a person. It can only go to the winner, or back to the poster.',
-    long: 'When a bounty is posted, the reward moves into the smart contract. Nobody, not even us, can take it out. It goes to the winning solver, or back to the poster if nobody succeeds.',
+    long: 'When a bounty is posted, the reward moves into the smart contract. Nobody can withdraw it, including us. It goes to the winning solver, or back to the poster if nobody succeeds.',
   },
 } as const
 

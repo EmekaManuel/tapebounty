@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react'
 import { compileExpressions } from '../lib/netlist'
 import { rowValue, tableFromFunction } from '../lib/table'
 import { CircuitDiagram } from './CircuitDiagram'
@@ -10,27 +9,27 @@ const TABLE = tableFromFunction('member && (paid || invited)', 3, 1, INPUTS)
 /** Hero visual: a real bounty, its answer table, the winning circuit, and the verification record. */
 export function Specimen({ animate = true }: { animate?: boolean }) {
   return (
-    <figure className="specimen" aria-label="Example: a solved bounty and its verified circuit">
+    <figure className="specimen" aria-label="Illustrative example: an answer table and a circuit that satisfies it">
       <div className="specimen__bar">
         <span className="specimen__dots" aria-hidden>
           <i /> <i /> <i />
         </span>
         <span className="t-label">bounty / members-only-access</span>
         <span className="specimen__status">
-          <Check size={12} strokeWidth={3} /> Verified on chain
+          Example
         </span>
       </div>
       <div className="specimen__circuit">
         <div className="specimen__caption">
           <span>Winning circuit</span>
-          <span className="t-label">#6 · {ELS.length} NAND gates</span>
+          <span className="t-label">{ELS.length} NAND gates</span>
         </div>
         <CircuitDiagram els={ELS} nIn={3} nOut={1} inputLabels={INPUTS} outputLabels={['allow']} animate={animate} />
       </div>
       <div className="specimen__table">
         <div className="specimen__caption">
           <span>Answer table</span>
-          <span className="t-label">all 8 cases checked</span>
+          <span className="t-label">8 cases</span>
         </div>
         <table>
           <tbody>
@@ -49,15 +48,15 @@ export function Specimen({ animate = true }: { animate?: boolean }) {
       </div>
       <div className="specimen__foot">
         <div>
-          <span className="t-label">cases passed</span>
+          <span className="t-label">cases matched</span>
           <strong>8 / 8</strong>
         </div>
         <div>
-          <span className="t-label">checked by</span>
+          <span className="t-label">on chain, checked by</span>
           <strong>TapeOut eval()</strong>
         </div>
         <div>
-          <span className="t-label">reward released</span>
+          <span className="t-label">example reward</span>
           <strong>0.02 OKB</strong>
         </div>
       </div>

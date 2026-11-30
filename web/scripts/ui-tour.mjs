@@ -119,8 +119,10 @@ async function variants() {
   ]) {
     const ctx = await browser.newContext(opts)
     await ctx.addInitScript(injectWallet, ACCOUNT)
+    if (name === 'dark') await ctx.addInitScript(() => localStorage.setItem('tb:theme', 'dark'))
     const page = await ctx.newPage()
     await page.goto(`${APP}/#/`)
+    if (name === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') throw new Error('dark theme not applied')
     await page.locator('.btable__row--link').first().waitFor()
     await page.screenshot({ path: `${OUT}/v-${name}-home.png`, fullPage: name === 'mobile' })
     await page.goto(`${APP}/#/bounty/0`)

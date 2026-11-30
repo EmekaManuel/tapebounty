@@ -19,9 +19,9 @@ export function OgImage() {
       <div className="og__art">
         <CircuitDiagram els={ELS} nIn={3} nOut={1} inputLabels={INPUTS} outputLabels={['allow']} />
         <div className="og__receipt">
-          <span>8 / 8 cases verified</span>
+          <span>8 cases</span>
           <span>5 gates</span>
-          <span>reward released</span>
+          <span>example</span>
         </div>
       </div>
     </div>

@@ -138,7 +138,7 @@ export function HowItWorks() {
         <div className="grid-4">
           {[
             [Lock, 'The reward is locked up front', 'It sits in the smart contract, not with a person. It can only go to the winner, or back to the poster.'],
-            [EyeOff, 'Answers can’t be copied', 'Solvers seal their answer before publishing it. A copy always comes later than the original, so it can’t win.'],
+            [EyeOff, 'Copies don’t win', 'Solvers seal their answer before publishing it. A copy always comes later than the original, so it can’t win.'],
             [ShieldCheck, 'Every case is tested', 'The contract runs the circuit on every row of the answer table. One wrong answer is a fail.'],
             [RotateCcw, 'Refund if nobody succeeds', 'If no circuit passes before the deadline, the poster gets the whole reward back.'],
           ].map(([Icon, t, d]) => {
@@ -162,7 +162,7 @@ export function HowItWorks() {
             <span className="t-label">Costs</span>
             <h2 className="t-h2">Small, and shown before you pay</h2>
             <p className="t-muted">
-              Network fees on X Layer are fractions of a cent. Every amount is shown in the app before you confirm anything in your
+              Network fees on X Layer are low but depend on how many cases are checked. Your wallet shows the exact fee. Every other amount is shown in the app before you confirm anything in your
               wallet.
             </p>
           </div>
@@ -174,7 +174,7 @@ export function HowItWorks() {
                 <tr><td>If nobody wins</td><td>Full reward refunded</td></tr>
                 <tr><td>Publishing a circuit (solver)</td><td>0.0013 OKB</td></tr>
                 <tr><td>Gates for a circuit (solver)</td><td>≈ 0.0001 BEM per gate + 0.01 BEM</td></tr>
-                <tr><td>Network fees</td><td>Fractions of a cent</td></tr>
+                <tr><td>Network fees</td><td>Shown in your wallet; more cases cost more</td></tr>
               </tbody>
             </table>
           </Card>

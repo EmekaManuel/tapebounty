@@ -322,7 +322,7 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
                   <span className="t-label">What submitting costs</span>
                   <div className="cluster between"><span className="t-muted">{check.gates} <Term k="gate">gates</Term></span><span>{formatUnits(bemCost, 8)} <Term k="bem">BEM</Term></span></div>
                   <div className="cluster between"><span className="t-muted"><Term k="tapeout">Publishing</Term> the circuit</span><span>{formatEther(costs.tapeoutFee)} OKB</span></div>
-                  <div className="cluster between"><span className="t-muted">Network fees</span><span>under $0.01</span></div>
+                  <div className="cluster between"><span className="t-muted">Network fees</span><span>shown in your wallet</span></div>
                 </div>
               </Card>
             )}

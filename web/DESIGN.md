@@ -107,7 +107,7 @@ Never write a raw color, font size or spacing value in a component. Add a token 
 ## Accessibility
 
 - All interactive elements are keyboard-reachable, with a visible focus ring (`--color-focus`).
-- Dialogs trap focus on open and close with Escape. Radios, segmented controls and toggles set `aria-checked` /
+- Dialogs trap Tab, restore focus on close, and close with Escape when idle. Radios, segmented controls and toggles set `aria-checked` /
   `aria-pressed`.
-- Text contrast meets WCAG AA in both themes. Status is never shown by color alone: badges always carry a word.
+- Text token pairs meet WCAG AA in both themes, measured by `npm run contrast`. Status is never shown by color alone: badges always carry a word.
 - There is a skip link to the main content, and layouts collapse to one column below 900px.
