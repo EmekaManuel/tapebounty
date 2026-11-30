@@ -6,8 +6,9 @@ A live reference of every token and component is at **`/#/design`** in the runni
 
 - **Idea:** TapeBounty is about logic you can verify. The look is closer to an engineering notebook than a crypto dashboard:
   warm paper, ink, hairline rules, real schematics, and one signal-orange accent.
-- **Mark:** a NAND gate (the single building block of every TapeOut circuit) with an orange output bubble. Geometry is
-  in `src/brand/Logo.tsx` (`MARK_D`, `MARK_BUBBLE`) and mirrored in the SVG files.
+- **Mark:** a T whose crossbar is a NAND gate: two input prongs, the rounded body, and an orange output bubble. The
+  geometry lives only in `src/brand/mark.ts`; `npm run brand` generates every file. Keep clear space of one bubble
+  diameter, don't recolor the bubble, and don't go below 16px.
 - **Type:** *Instrument Serif* for display and page titles (italic for the second clause of a headline), *Geist* for
   interface text, *Geist Mono* for labels, numbers in tables, identifiers and addresses. All self-hosted via
   `@fontsource`, so the static build works on DeWEB with no external requests.
