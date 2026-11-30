@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { formatEther, parseEventLogs, parseUnits, type Address } from 'viem'
 import { ArrowLeft, ArrowRight, Braces, KeyRound, Percent, Plus, Sparkles, Table2, Trash2, Type, Vote } from 'lucide-react'
 import { bountyBoardAbi } from '../abi/BountyBoard'
+import { recordRaceAbi } from '../abi/RecordRace'
 import { erc20Abi } from '../abi/tapeout'
 import { config, ZERO } from '../config'
 import { Button, Callout, Card, Choice, Disclosure, Field, Segmented, Stepper, Term } from '../design'
@@ -134,7 +135,10 @@ export function Post() {
 
   const [token, setToken] = useState<Address>(config.tokens[0].address)
   const [reward, setReward] = useState('0.05')
-  const [win, setWin] = useState<0 | 1>(0)
+  const [win, setWin] = useState<0 | 1 | 2>(0)
+  const [startGates, setStartGates] = useState('')
+  const [target, setTarget] = useState('')
+  const [minAgeMin, setMinAgeMin] = useState(10)
   const [hours, setHours] = useState(72)
   const [revealMin, setRevealMin] = useState(60)
   const [maxGates, setMaxGates] = useState(0)
@@ -142,8 +146,8 @@ export function Post() {
   const [showErrors, setShowErrors] = useState(false)
 
   useEffect(() => {
-    publicClient.readContract({ address: config.board, abi: bountyBoardAbi, functionName: 'postingFee' }).then(setPostingFee).catch(() => {})
-  }, [])
+    publicClient.readContract({ address: win === 2 ? config.race : config.board, abi: bountyBoardAbi, functionName: 'postingFee' }).then(setPostingFee).catch(() => {})
+  }, [win])
 
   const nIn = inputs.length
   const nOut = outputs.length
@@ -167,6 +171,25 @@ export function Post() {
     }
   }, [method, rows, source, nIn, nOut, inIds, outIds])
 
+  // A straightforward (unoptimized) circuit for this table, as a suggested starting size.
+  const suggested = useMemo(() => {
+    if (win !== 2 || !spec.table || nIn > 8 || nOut > 8) return undefined
+    try {
+      if (method === 'rule') return compileExpressions(source, nIn, nOut, { inputs: inIds, outputs: outIds }).length
+      const lines = Array.from({ length: nOut }, (_, k) => {
+        const terms: string[] = []
+        for (let x = 0; x < 1 << nIn; x++)
+          if ((rowValue(spec.table!, x, nOut) >> BigInt(k)) & 1n) terms.push('(' + Array.from({ length: nIn }, (_, i) => `${(x >> i) & 1 ? '' : '~'}i${i}`).join('&') + ')')
+        return `out${k} = ${terms.join('|') || '0'}`
+      })
+      return compileExpressions(lines.join('\n'), nIn, nOut).length
+    } catch {
+      return undefined
+    }
+  }, [win, spec.table, nIn, nOut, method, source, inIds, outIds])
+  const start = Number(startGates || suggested || 0)
+  const goal = Number(target)
+
   const tokenMeta = config.tokens.find((t) => t.address === token)!
   let rewardWei: bigint | undefined
   try {
@@ -186,7 +209,11 @@ export function Post() {
       inIds.some((n) => outIds.includes(n)) && 'An input and an answer share a name.',
     ].filter(Boolean) as string[],
     [spec.error].filter(Boolean) as string[],
-    [!rewardWei || rewardWei <= 0n ? 'Enter a reward greater than zero.' : ''].filter(Boolean),
+    [
+      !rewardWei || rewardWei <= 0n ? 'Enter a reward greater than zero.' : '',
+      win === 2 && !(Number.isInteger(start) && Number.isInteger(goal) && goal >= 1 && start > goal) ? 'Enter a target smaller than the starting size.' : '',
+      win === 2 && !(minAgeMin >= 5 && minAgeMin <= 1440) ? 'The sealed wait must be 5 minutes to 1 day.' : '',
+    ].filter(Boolean),
     [],
   ]
 
@@ -229,13 +256,26 @@ export function Post() {
     let bountyId: bigint | undefined
     const tasks = []
     if (token !== ZERO) {
-      const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'allowance', args: [account, config.board] })
+      const allowance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'allowance', args: [account, win === 2 ? config.race : config.board] })
       if (allowance < rewardWei)
-        tasks.push({ label: `Allow TapeBounty to hold ${reward} ${tokenMeta.symbol}`, run: (s: never) => send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [config.board, rewardWei] }, s) })
+        tasks.push({ label: `Allow TapeBounty to hold ${reward} ${tokenMeta.symbol}`, run: (s: never) => send(wallet, { address: token, abi: erc20Abi, functionName: 'approve', args: [win === 2 ? config.race : config.board, rewardWei] }, s) })
     }
     tasks.push({
       label: 'Post the bounty and lock the reward',
       run: async (s: Parameters<typeof send>[2]) => {
+        const metadataURI = encodeMeta({
+          title: title.trim(),
+          description: description.trim(),
+          inputLabels: inputs.map((l) => l.trim()),
+          outputLabels: outputs.map((l) => l.trim()),
+          spec: { kind: method === 'code' ? 'js' : method, source: method === 'table' ? '' : source },
+        })
+        const value = token === ZERO ? rewardWei + fee : fee
+        if (win === 2) {
+          const r = await send(wallet, { address: config.race, abi: recordRaceAbi, functionName: 'createRace', args: [{ token, reward: rewardWei, nIn, nOut, startGates: start, target: goal, minAge: minAgeMin * 60, metadataURI }, tableHex(spec.table!)], value }, s)
+          bountyId = parseEventLogs({ abi: recordRaceAbi, eventName: 'RaceCreated', logs: r.logs })[0].args.raceId
+          return
+        }
         const r = await send(
           wallet,
           {
@@ -273,7 +313,7 @@ export function Post() {
       title: 'Your bounty is live',
       body: 'Solvers can now see it and start submitting answers. You’ll find it on the Bounties page.',
     })
-    if (ok && bountyId !== undefined) nav(`/bounty/${bountyId}`)
+    if (ok && bountyId !== undefined) nav(`/${win === 2 ? 'race' : 'bounty'}/${bountyId}`)
   }
 
   // ------------------------------------------------------------------ render helpers
@@ -415,7 +455,7 @@ export function Post() {
             {/* ---------------- Step 3: Reward ---------------- */}
             {step === 3 && (
               <>
-                <Field label="Reward" hint={<>Locked in <Term k="escrow">escrow</Term> until someone wins, or refunded if nobody does.</>} htmlFor="reward">
+                <Field label="Reward" hint={<>Locked in <Term k="escrow">escrow</Term> {win === 2 ? 'and paid out as records fall. It can’t be withdrawn.' : 'until someone wins, or refunded if nobody does.'}</>} htmlFor="reward">
                   <div className="ds-input-group">
                     <input id="reward" className="ds-input" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-invalid={showErrors && (!rewardWei || rewardWei <= 0n)} />
                     <select className="ds-select" value={token} onChange={(e) => setToken(e.target.value as Address)} aria-label="Token">
@@ -427,17 +467,37 @@ export function Post() {
                 <div className="stack gap-3">
                   <span className="ds-field__label">Who wins?</span>
                   <div className="stack gap-2" role="radiogroup" aria-label="Who wins">
-                    <Choice checked={win === 0} onSelect={() => setWin(0)} title="The first working answer" description="Fastest. Pays out as soon as a circuit passes every case. Best when you just need it built." />
+                    <Choice checked={win === 0} onSelect={() => setWin(0)} title="The first working answer" description="Pays the first circuit that passes every case. Your rule is public, so simple rules can be answered by anyone." />
                     <Choice checked={win === 1} onSelect={() => setWin(1)} title="The smallest working answer" description="Answers stay sealed until the deadline, then the circuit with the fewest gates wins. Best when size or cost matters." />
+                    <Choice checked={win === 2} onSelect={() => setWin(2)} title="Record race: everyone who improves it" description="Every smaller circuit is paid for the gates it saves, until your target size is reached. Best for hard optimization, and for AI agents building on each other." />
                   </div>
                 </div>
 
-                <div className="stack gap-3">
+                {win === 2 && (
+                  <>
+                    <div className="grid-2">
+                      <Field label="Starting size (gates)" hint={suggested ? `A simple version takes ${suggested}.` : 'Gates in the circuit you have today.'} htmlFor="start-gates">
+                        <input id="start-gates" className="ds-input" type="number" min={2} value={startGates} placeholder={suggested ? String(suggested) : ''} onChange={(e) => setStartGates(e.target.value)} />
+                      </Field>
+                      <Field label="Target size (gates)" hint="Reaching it ends the race." htmlFor="target-gates">
+                        <input id="target-gates" className="ds-input" type="number" min={1} value={target} onChange={(e) => setTarget(e.target.value)} />
+                      </Field>
+                    </div>
+                    <Field label="Sealed wait (minutes)" hint="How long circuits stay sealed before publishing. Protects solvers from copies.">
+                      <input className="ds-input" type="number" min={5} max={1440} value={minAgeMin} onChange={(e) => setMinAgeMin(Number(e.target.value))} />
+                    </Field>
+                    <Callout tone="warning" title="You can’t cancel or withdraw a race">
+                      There is no deadline. If the target turns out to be impossible, the rest stays locked unless you make the target easier, which takes a day. Set a target you believe is reachable.
+                    </Callout>
+                  </>
+                )}
+
+                {win !== 2 && <div className="stack gap-3">
                   <span className="ds-field__label">How long should it stay open?</span>
                   <Segmented<number> label="Duration" value={hours} onChange={setHours} options={DURATIONS} />
-                </div>
+                </div>}
 
-                <Disclosure summary="Advanced settings">
+                {win !== 2 && <Disclosure summary="Advanced settings">
                   <div className="grid-2" style={{ gap: 'var(--space-4)' }}>
                     <Field label="Reveal window (minutes)" hint="Time solvers get to reveal and get checked.">
                       <input className="ds-input" type="number" min={5} max={10080} value={revealMin} onChange={(e) => setRevealMin(Number(e.target.value))} />
@@ -446,7 +506,7 @@ export function Post() {
                       <input className="ds-input" type="number" min={0} value={maxGates} onChange={(e) => setMaxGates(Number(e.target.value))} />
                     </Field>
                   </div>
-                </Disclosure>
+                </Disclosure>}
               </>
             )}
 
@@ -461,16 +521,16 @@ export function Post() {
                     <dt>Inputs</dt><dd>{inputs.join(', ')}</dd>
                     <dt>Answers</dt><dd>{outputs.join(', ')}</dd>
                     <dt>Cases checked</dt><dd>{(1 << nIn).toLocaleString()}</dd>
-                    <dt>Winner</dt><dd>{win === 0 ? 'First working answer' : 'Smallest working answer'}</dd>
-                    <dt>Open for</dt><dd>{DURATIONS.find((d) => d.value === hours)?.label ?? `${hours} hours`}</dd>
+                    <dt>Winner</dt><dd>{['First working answer', 'Smallest working answer', `Record race, ${start} → ${goal} gates`][win]}</dd>
+                    <dt>Open for</dt><dd>{win === 2 ? 'Until the target is reached' : (DURATIONS.find((d) => d.value === hours)?.label ?? `${hours} hours`)}</dd>
                   </dl>
                 </Card>
                 <Card variant="sunken">
                   <dl className="review-list">
                     <dt>Reward (locked now)</dt><dd>{reward} {tokenMeta.symbol}</dd>
                     <dt>Posting fee</dt><dd>{fmtFee}</dd>
-                    <dt>Platform fee</dt><dd style={{ fontWeight: 400 }}>5% of the reward, only if someone wins</dd>
-                    <dt>If nobody wins</dt><dd style={{ fontWeight: 400 }}>Your reward is refunded in full</dd>
+                    <dt>Platform fee</dt><dd style={{ fontWeight: 400 }}>5% of what is paid to solvers</dd>
+                    <dt>If nobody wins</dt><dd style={{ fontWeight: 400 }}>{win === 2 ? 'It stays locked. You can only make the target easier.' : 'Your reward is refunded in full'}</dd>
                   </dl>
                 </Card>
                 {!account && <Callout tone="info">You’ll be asked to connect a wallet when you post.</Callout>}
@@ -514,7 +574,7 @@ export function Post() {
                     'Tip: name inputs as yes/no questions. Solvers use these names in their answers.',
                     'Tip: the answer table is the contract. Solvers are judged only on it.',
                     'Tip: bigger rewards attract solvers faster.',
-                    'You can cancel and get your reward back as long as nobody has reserved an answer.',
+                    win === 2 ? 'A race can’t be cancelled once posted.' : 'You can cancel and get your reward back as long as nobody has reserved an answer.',
                   ][step]}
                 </p>
               </div>

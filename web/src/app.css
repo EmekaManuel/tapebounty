@@ -203,3 +203,9 @@ main { min-height: calc(100vh - var(--header-height) - 120px); padding-bottom: v
 .og__art { align-self: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 28px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 20px; }
 .og__receipt { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 14px; color: var(--color-text-muted); border-top: 1px solid var(--color-border); padding-top: 16px; }
 @media (max-width: 560px) { .specimen__bar .t-label { display: none; } }
+
+/* ================= Record race ================= */
+.race-bar { height: 4px; background: var(--color-border); border-radius: var(--radius-full); overflow: hidden; }
+.race-bar i { display: block; height: 100%; background: var(--color-accent); transition: width var(--duration-slow) var(--ease-out); }
+.logo-link { display: inline-flex; align-items: center; }
+@media (max-width: 420px) { .app-header .ds-btn svg { display: none; } .app-header .ds-btn { padding: 0 var(--space-2); } }

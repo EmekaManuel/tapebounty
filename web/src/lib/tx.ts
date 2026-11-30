@@ -56,6 +56,10 @@ const FRIENDLY: Record<string, string> = {
   BadPayment: 'The payment amount was wrong. Please try again.',
   HasCommits: 'Someone already reserved an answer, so this bounty can’t be cancelled.',
   NotRequester: 'Only the person who posted this bounty can do that.',
+  CommitTooFresh: 'Too early. Your sealed circuit must wait a little longer before it can be revealed.',
+  NotAnImprovement: 'Someone already set a record at least this small. Beat the new record to earn.',
+  AlreadySolved: 'This race has been solved.',
+  TokenNotAllowed: 'This token can’t be used for rewards.',
   ERC1155InvalidReceiver: 'Your wallet can’t receive TapeOut gates. Try a regular (non-smart) wallet account.',
 }
 

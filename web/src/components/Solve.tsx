@@ -48,7 +48,8 @@ export function Solve({ bounty, table, subs, now, onChange }: { bounty: Bounty; 
   useEffect(() => {
     if (!account) return
     const raw = localStorage.getItem(keyOf(bounty.id, account))
-    setSaved(raw ? JSON.parse(raw) : { src: '' })
+    if (raw) setSaved(JSON.parse(raw))
+    else setSaved((s) => (s.subIndex === undefined ? s : { src: '' })) // keep a draft written before connecting
   }, [account, bounty])
 
   useEffect(() => {

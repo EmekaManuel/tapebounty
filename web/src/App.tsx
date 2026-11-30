@@ -11,6 +11,9 @@ import { Home } from './pages/Home'
 import { HowItWorks } from './pages/HowItWorks'
 import { Post } from './pages/Post'
 import { BountyPage } from './pages/BountyPage'
+import { RacePage } from './pages/RacePage'
+import { Leaderboard } from './pages/Leaderboard'
+import { ClaimBanner } from './components/ClaimBanner'
 import { DesignSystem } from './pages/DesignSystem'
 
 function WalletButton() {
@@ -59,6 +62,7 @@ function Header() {
         <nav className={open ? 'app-nav app-nav--open' : 'app-nav'} aria-label="Main">
           <NavLink to="/" end>Bounties</NavLink>
           <NavLink to="/post">Post a bounty</NavLink>
+          <NavLink to="/leaderboard">Leaderboard</NavLink>
           <NavLink to="/how">How it works</NavLink>
         </nav>
         <div className="cluster gap-2">
@@ -126,12 +130,15 @@ function Shell() {
       <a href="#main" className="skip-link">Skip to content</a>
       <Header />
       <NetworkBanner />
+      <ClaimBanner />
       <main id="main">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/post" element={<Post />} />
           <Route path="/how" element={<HowItWorks />} />
           <Route path="/bounty/:id" element={<BountyPage />} />
+          <Route path="/race/:id" element={<RacePage />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/design" element={<DesignSystem />} />
           <Route path="*" element={<Home />} />
         </Routes>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Button, Callout, EmptyState, Skeleton } from '../design'
 import { fetchBounties, statusOf, type Bounty } from '../lib/board'
+import { fetchRaces, type Race } from '../lib/race'
 import { errorMessage } from '../lib/tx'
 import { Specimen } from '../components/Specimen'
 import { formatAmount, relative, useNow } from '../components/ui'
@@ -11,16 +12,24 @@ type Filter = 'open' | 'done' | 'all'
 
 export function Home() {
   const [bounties, setBounties] = useState<Bounty[]>()
+  const [races, setRaces] = useState<Race[]>([])
   const [err, setErr] = useState<string>()
   const [filter, setFilter] = useState<Filter>('open')
   const now = useNow(10_000)
 
   useEffect(() => {
-    fetchBounties().then(setBounties).catch((e) => setErr(errorMessage(e)))
+    Promise.all([fetchBounties(), fetchRaces()])
+      .then(([b, r]) => {
+        setRaces(r)
+        setBounties(b)
+      })
+      .catch((e) => setErr(errorMessage(e)))
   }, [])
 
   const isOpen = (b: Bounty) => !b.settled && now <= b.deadline + 2 * b.revealWindow
-  const counts = { open: bounties?.filter(isOpen).length ?? 0, done: bounties?.filter((b) => !isOpen(b)).length ?? 0, all: bounties?.length ?? 0 }
+  const openRaces = races.filter((r) => !r.solved)
+  const shownRaces = filter === 'all' ? races : races.filter((r) => r.solved === (filter === 'done'))
+  const counts = { open: (bounties?.filter(isOpen).length ?? 0) + openRaces.length, done: (bounties?.filter((b) => !isOpen(b)).length ?? 0) + races.length - openRaces.length, all: (bounties?.length ?? 0) + races.length }
   const shown = bounties?.filter((b) => (filter === 'all' ? true : filter === 'open' ? isOpen(b) : !isOpen(b)))
 
   return (
@@ -100,6 +109,23 @@ export function Home() {
               </div>
             ))}
 
+          {shown && shownRaces.map((r) => {
+            const amt = formatAmount(r.solved ? r.reward : r.reward - r.paidOut, r.token)
+            return (
+              <Link key={`r${r.id}`} to={`/race/${r.id}`} className="btable__row btable__row--link" role="row">
+                <span className="btable__title"><strong>{r.meta.title}</strong><span>{r.meta.description}</span></span>
+                <span className="btable__mono">{(1 << r.nIn).toLocaleString()}</span>
+                <span className="btable__mono">race</span>
+                <span className="btable__status">
+                  <i className={`dot dot--${r.solved ? 'neutral' : 'warning'}`} />
+                  {r.solved ? 'Solved' : `Record ${r.record}`}
+                  {!r.solved && <em>· target {r.target}</em>}
+                </span>
+                <span className="btable__num">{amt.n} <small>{amt.symbol}</small><ArrowUpRight size={14} className="btable__go" /></span>
+              </Link>
+            )
+          })}
+
           {shown?.map((b) => {
             const st = statusOf(b, now, b.deadline + 2 * b.revealWindow)
             const amt = formatAmount(b.reward, b.token)
@@ -125,7 +151,7 @@ export function Home() {
           })}
         </div>
 
-        {shown && shown.length === 0 && (
+        {shown && shown.length + shownRaces.length === 0 && (
           <EmptyState
             icon={<ArrowUpRight size={20} />}
             title={filter === 'open' ? 'No open bounties right now' : 'Nothing here yet'}

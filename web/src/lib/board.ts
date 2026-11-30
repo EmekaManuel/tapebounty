@@ -21,6 +21,7 @@ export type Bounty = {
   win: 0 | 1
   settled: boolean
   maxGates: number
+  feeBps: number
   revealWindow: number
   deadline: number
   table: Address
@@ -101,6 +102,7 @@ export async function fetchBounty(id: number): Promise<Bounty> {
     win: b.win as 0 | 1,
     settled: b.settled,
     maxGates: b.maxGates,
+    feeBps: b.feeBps,
     revealWindow: b.revealWindow,
     deadline: Number(b.deadline),
     table: b.table,

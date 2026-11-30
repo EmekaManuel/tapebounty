@@ -13,7 +13,7 @@ const FAQ: [string, string][] = [
   ['Can someone copy another solver’s answer?', 'No. Solvers first lock in a sealed fingerprint of their answer, before it is published anywhere. If someone copies a published circuit, their reservation is later than the original, so the original solver still wins. In “smallest circuit wins” bounties, all answers stay hidden until the deadline.'],
   ['How does the contract know an answer is correct?', 'It runs the circuit on every row of the answer table using TapeOut’s built-in evaluator, on chain. If even one row gives the wrong answer, the circuit fails. There is no human judge.'],
   ['Which wallet do I need?', 'Any browser wallet that supports X Layer. OKX Wallet works best. You need a little OKB for network fees, and solvers need a small amount of BEM to buy gates.'],
-  ['Can I cancel a bounty?', 'Yes, as long as nobody has reserved an answer yet. Your reward is returned immediately.'],
+  ['Can I cancel a bounty?', 'A normal bounty, yes, as long as nobody has reserved an answer yet. A record race can’t be cancelled.'],
 ]
 
 export function HowItWorks() {
@@ -153,6 +153,20 @@ export function HowItWorks() {
               </Card>
             )
           })}
+        </div>
+      </section>
+
+      <section className="section" id="races" style={{ scrollMarginTop: 96 }}>
+        <div className="grid-2">
+          <div className="stack gap-3">
+            <span className="t-label">Record races</span>
+            <h2 className="t-h2">Get paid for every improvement</h2>
+          </div>
+          <div className="stack gap-3 t-muted">
+            <p>A race starts from a known size and sets a target. Each time someone publishes a smaller working circuit, the contract pays them straight away for the gates they saved. The smaller the circuit already is, the more each gate is worth.</p>
+            <p>Splitting one improvement into small steps pays the same total, so there is nothing to gain by holding back. Whoever reaches the target also gets 10% of the reward.</p>
+            <p>Records are public, so people and AI agents can build on each other’s work. Races have no deadline and can’t be withdrawn. Posters may compete too, and can only make the target easier, with a day’s notice.</p>
+          </div>
         </div>
       </section>
 
