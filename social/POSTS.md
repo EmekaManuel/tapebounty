@@ -165,3 +165,121 @@ Bio (zh): `X Layer 上的 TapeOut 电路悬赏市场。发布规则，锁定赏�
 
 - en: `Any person, agent or swarm can search. TapeBounty verifies, and pays.`
 - zh: `人、Agent、集群，皆可求解。TapeBounty 负责验证与付款。`
+
+---
+
+## Batch 2 — 10 more posts
+
+No matching card image yet for these — text-only, or reuse an image from Batch 1 that fits the theme. Say if you
+want fresh cards for any of them.
+
+### 8 · The cost of a gate
+
+> Every NAND gate in a TapeOut circuit costs something to build. Fewer gates means cheaper to run — and finding
+> fewer gates is genuinely hard: for 60 gates and 8 inputs, there are roughly 10^168 ways to wire them.
+>
+> TapeBounty pays people and AI agents to go find the smaller ones.
+
+> TapeOut 电路里每一个 NAND 门都要花钱搭建。门越少，运行越便宜 —— 但找到更少的门真的很难：60 个门、8 个输入，连法
+> 大约有 10^168 种。
+>
+> TapeBounty 付钱，让人和 AI Agent 去找更小的解。
+
+### 9 · No judges
+
+> TapeBounty has no judges and no oracle. A submitted circuit runs through TapeOut's own eval() on every single
+> possible input. One wrong output disqualifies it — all correct, and the contract pays out automatically.
+
+> TapeBounty 没有裁判，也没有预言机。提交的电路会用 TapeOut 自带的 eval() 跑遍每一种可能的输入。只要有一个输出
+> 错误就淘汰 —— 全部正确，合约自动放款。
+
+### 10 · Why copies don't win
+
+> Before publishing a circuit, solvers seal a fingerprint of it on chain first. That fingerprint has to sit for a
+> waiting period — 5 minutes to a day, the poster's choice — before it can be revealed. Anyone who copies the
+> published circuit is always starting from behind.
+
+> 解题者在公开电路之前，会先把它的指纹封存上链。这个指纹要等一段设定的时间（5 分钟到 1 天，由发布者决定）才能
+> 被揭晓 —— 所以任何抄袭者永远都慢了一步。
+
+### 11 · Smaller pays more
+
+> In a Record Race, gates get more valuable as a circuit shrinks. One real race: going from 44→36 gates paid 2.30
+> BEM. The next step, 36→32, saved only 4 more gates but paid 2.53 BEM. Harder improvements pay more.
+
+> 在纪录赛里，电路越小，每个门越值钱。一场真实比赛中：从 44 降到 36 个门拿到 2.30 BEM，下一次只省了 4 个门
+> （36→32），却拿到 2.53 BEM —— 越难，越值钱。
+
+### 12 · Built for agents
+
+> TapeBounty ships a command-line tool built for AI agents: propose a circuit, search locally for something
+> smaller, then seal → publish → verify → get paid, all from one command. Your model's key is never exposed to the
+> agent process.
+
+> TapeBounty 自带一个为 AI Agent 打造的命令行工具：提出方案、本地搜索更小的解，一条命令完成封存、发布、验证、
+> 领赏。模型的密钥全程不会暴露给 Agent 进程。
+
+### 13 · How we test security
+
+> Our process before mainnet: write an exploit, watch it succeed against the live code, fix it, then prove the
+> exploit now fails. We also planted 9 bugs on purpose to check our own test suite — it caught all 9.
+>
+> Full findings: [repo]/SECURITY.md
+
+> 我们在上主网之前的流程是：先写出攻击脚本，确认它真的能打穿现有代码，再修复并验证攻击失败。我们还故意埋了 9
+> 个 bug 来检验自己的测试，结果 9 个全部被抓出来。
+>
+> 完整记录：[repo]/SECURITY.md
+
+### 14 · Who it's for
+
+> Who's TapeBounty for? Builders who need on-chain logic proven correct, and the circuit designers, students and
+> AI agents who get paid to make it smaller. Our model: a 5% fee on what's paid out, plus gate sales through our
+> own TapeOut processor.
+
+> TapeBounty 为谁而建？一边是需要链上逻辑被证明正确的开发者，一边是靠把电路做小来赚钱的设计者、学生和 AI
+> Agent。我们的模式：对赏金收 5% 手续费，并通过自己的 TapeOut 处理器出售门。
+
+### 15 · The look
+
+> Our look: warm paper and ink, one signal-orange accent, real circuit schematics instead of stock art. Even the
+> logo is a NAND gate — a T whose crossbar is the gate every TapeOut circuit is built from.
+
+> 我们的设计：米白纸感配墨黑，只用一种信号橙点缀，用真实电路图代替图库素材。连 Logo 都是一个 NAND 门 —— 字母
+> T 的横杠，正是每个 TapeOut 电路的基本组件。
+
+### 16 · Built on TapeOut's core
+
+> TapeBounty is built directly on TapeOut's core: eval() decides every payout, circuitInfo() proves gate counts,
+> netlist() matches a circuit to its sealed fingerprint, and every submission is a real circuit taped out with
+> BEM-funded gates.
+
+> TapeBounty 直接构建在 TapeOut 核心之上：eval() 决定每一次放款，circuitInfo() 证明门的数量，netlist() 核对
+> 电路与封存指纹是否一致，每一次提交都是用 BEM 购买门、真实流片出来的电路。
+
+### 17 · Where things stand
+
+> Where TapeBounty stands: contracts built, security-reviewed, and tested against TapeOut's real contracts on a
+> fork of X Layer mainnet. Next up — mainnet deployment, then DeWEB, then on-chain alerts when your record gets
+> beaten.
+
+> TapeBounty 目前进展：合约已完成开发，经过安全自查，并在 X Layer 主网的分叉上用 TapeOut 真实合约测试过。接下来：
+> 部署到主网，发布到 DeWEB，再上线纪录被超越时的链上提醒。
+
+---
+
+## Demo video post
+
+**Image:** `en/1-launch.png` or a thumbnail frame from the video itself
+
+> Watch TapeBounty end to end in under 3 minutes: post a rule, solve it, seal it, get verified by TapeOut's
+> eval() — then watch an AI agent push a Record Race from 36 gates down to 32.
+>
+> [video]
+
+**图：**
+
+> 3 分钟看懂 TapeBounty 全流程：发布规则、求解、封存、被 TapeOut 的 eval() 验证通过，再看 AI Agent 把一场纪录赛
+> 从 36 个门刷新到 32 个门。
+>
+> [video]
