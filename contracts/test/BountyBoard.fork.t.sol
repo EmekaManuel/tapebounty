@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test, console2} from "forge-std/Test.sol";
 import {ITapeOutFactory, ITapeOutTransistors, ITapeOutCircuits} from "../src/interfaces/ITapeOut.sol";
 import {BountyBoard} from "../src/BountyBoard.sol";
+import {BoardBase} from "../src/BoardBase.sol";
 import {Netlist, NetlistBuilder} from "./utils/Netlist.sol";
 
 interface IERC20 {
@@ -349,14 +350,14 @@ contract BountyBoardForkTest is Test {
             maxGates: 0, revealWindow: 1 hours, deadline: uint64(block.timestamp + 1 days), metadataURI: ""
         });
         vm.startPrank(requester);
-        vm.expectRevert(BountyBoard.BadParams.selector);
+        vm.expectRevert(BoardBase.BadParams.selector);
         board.createBounty{value: 1 ether + POSTING_FEE}(p, hex"000101"); // wrong table length
 
-        vm.expectRevert(BountyBoard.BadPayment.selector);
+        vm.expectRevert(BoardBase.BadPayment.selector);
         board.createBounty{value: 1 ether}(p, _xorTable()); // missing posting fee
 
         p.nIn = 13;
-        vm.expectRevert(BountyBoard.BadParams.selector);
+        vm.expectRevert(BoardBase.BadParams.selector);
         board.createBounty{value: 1 ether + POSTING_FEE}(p, _xorTable());
         vm.stopPrank();
     }

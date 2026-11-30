@@ -3,11 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ITapeOutFactory, ITapeOutCircuits} from "./interfaces/ITapeOut.sol";
 import {TableStore} from "./lib/TableStore.sol";
-
-interface IERC20Min {
-    function transfer(address to, uint256 amount) external returns (bool);
-    function transferFrom(address from, address to, uint256 amount) external returns (bool);
-}
+import {BoardBase} from "./BoardBase.sol";
 
 /// @title TapeBounty BountyBoard
 /// @notice Escrowed bounties for TapeOut circuits. A requester posts a truth table and a reward.
@@ -19,7 +15,7 @@ interface IERC20Min {
 ///    they can only commit after the original netlist became public.
 ///  - BEST_GATES: sealed until the deadline. Reveals open after the deadline, and the lowest flattened
 ///    `gateCount` wins, with ties going to the earliest commit.
-contract BountyBoard {
+contract BountyBoard is BoardBase {
     using TableStore for address;
 
     // ---------------------------------------------------------------- types
@@ -84,24 +80,11 @@ contract BountyBoard {
     uint8 public constant MAX_OUT = 64;
     uint32 public constant MIN_WINDOW = 5 minutes;
     uint32 public constant MAX_WINDOW = 7 days;
-    uint16 public constant MAX_FEE_BPS = 1_000;
-
-    ITapeOutFactory public immutable factory;
 
     // ---------------------------------------------------------------- storage
 
-    address public owner;
-    address public treasury;
-    uint16 public feeBps = 500; // 5%
-    uint256 public postingFee; // native OKB, anti-spam
-    mapping(address => bool) public tokenAllowed;
-    mapping(address => uint256) public feesAccrued; // token => amount
-    mapping(address => mapping(address => uint256)) public claimable; // user => token => amount (fallback for failed pushes)
-
     Bounty[] internal _bounties;
     mapping(uint256 => Submission[]) internal _subs;
-
-    uint256 private _lock = 1;
 
     // ---------------------------------------------------------------- events
 
@@ -131,12 +114,6 @@ contract BountyBoard {
 
     // ---------------------------------------------------------------- errors
 
-    error NotOwner();
-    error Reentrancy();
-    error BadParams();
-    error TokenNotAllowed();
-    error BadPayment();
-    error TransferFailed();
     error UnknownBounty();
     error UnknownSubmission();
     error Settled();
@@ -155,28 +132,8 @@ contract BountyBoard {
     error TooEarly();
     error HasCommits();
     error NotRequester();
-    error BadEvalOutput();
 
-    // ---------------------------------------------------------------- modifiers
-
-    modifier onlyOwner() {
-        if (msg.sender != owner) revert NotOwner();
-        _;
-    }
-
-    modifier nonReentrant() {
-        if (_lock != 1) revert Reentrancy();
-        _lock = 2;
-        _;
-        _lock = 1;
-    }
-
-    constructor(ITapeOutFactory factory_, address treasury_, uint256 postingFee_) {
-        factory = factory_;
-        owner = msg.sender;
-        treasury = treasury_;
-        postingFee = postingFee_;
-    }
+    constructor(ITapeOutFactory f, address t, uint256 fee) BoardBase(f, t, fee) {}
 
     // ================================================================ requester
 
@@ -196,14 +153,7 @@ contract BountyBoard {
         if (table.length != rows * rowBytes || table.length > TableStore.MAX_LEN) revert BadParams();
 
         // Escrow
-        if (p.token == address(0)) {
-            if (msg.value != uint256(p.reward) + postingFee) revert BadPayment();
-        } else {
-            if (!tokenAllowed[p.token]) revert TokenNotAllowed();
-            if (msg.value != postingFee) revert BadPayment();
-            _pullToken(p.token, msg.sender, p.reward);
-        }
-        feesAccrued[address(0)] += postingFee;
+        _escrow(p.token, p.reward);
 
         address pointer = TableStore.write(table);
 
@@ -302,31 +252,14 @@ contract BountyBoard {
         if (block.timestamp > verifyDeadlineOf(bountyId, subIndex)) revert VerifyClosed();
 
         uint256 rows = uint256(1) << b.nIn;
-        uint256 rowBytes = (uint256(b.nOut) + 7) / 8;
-        uint256 inBytes = (uint256(b.nIn) + 7) / 8;
-        uint256 start = s.checkedUpTo;
-        uint256 end = start + count;
+        uint256 end = uint256(s.checkedUpTo) + count;
         if (end > rows) end = rows;
-
-        bytes memory expected = b.table.read(start * rowBytes, (end - start) * rowBytes);
-        uint8 lastMask = uint8((1 << (((uint256(b.nOut) - 1) % 8) + 1)) - 1);
-        ITapeOutCircuits c = ITapeOutCircuits(s.cpu);
-
-        for (uint256 x = start; x < end; x++) {
-            bytes memory input = new bytes(inBytes);
-            for (uint256 j = 0; j < inBytes; j++) {
-                input[j] = bytes1(uint8(x >> (8 * j)));
-            }
-            // Deliberately no try/catch: the caller picks the gas, so a failed eval proves nothing about the
-            // circuit. Only a complete, wrong output may invalidate a submission.
-            bytes memory out = c.eval(s.circuitId, input);
-            if (out.length != rowBytes) revert BadEvalOutput();
-            if (!_rowMatches(out, expected, (x - start) * rowBytes, rowBytes, lastMask)) {
-                s.status = SubStatus.INVALID;
-                s.checkedUpTo = uint32(x);
-                emit SubmissionInvalid(bountyId, subIndex, uint32(x));
-                return SubStatus.INVALID;
-            }
+        (bool ok, uint256 bad) = _checkRows(s.cpu, s.circuitId, b.table, b.nIn, b.nOut, s.checkedUpTo, end);
+        if (!ok) {
+            s.status = SubStatus.INVALID;
+            s.checkedUpTo = uint32(bad);
+            emit SubmissionInvalid(bountyId, subIndex, uint32(bad));
+            return SubStatus.INVALID;
         }
 
         s.checkedUpTo = uint32(end);
@@ -363,12 +296,6 @@ contract BountyBoard {
         feesAccrued[b.token] += fee;
         emit Finalized(bountyId, idx, s.solver, payout, fee);
         _pay(b.token, s.solver, payout);
-    }
-
-    function claim(address token) external nonReentrant {
-        uint256 amt = claimable[msg.sender][token];
-        claimable[msg.sender][token] = 0;
-        _transferOut(token, msg.sender, amt, true);
     }
 
     // ================================================================ views
@@ -437,35 +364,6 @@ contract BountyBoard {
         return keccak256(abi.encode(bountyId, solver, keccak256(netlist), salt));
     }
 
-    // ================================================================ admin
-
-    function setFeeBps(uint16 bps) external onlyOwner {
-        if (bps > MAX_FEE_BPS) revert BadParams();
-        feeBps = bps;
-    }
-
-    function setPostingFee(uint256 fee) external onlyOwner {
-        postingFee = fee;
-    }
-
-    function setTreasury(address t) external onlyOwner {
-        treasury = t;
-    }
-
-    function setTokenAllowed(address token, bool allowed) external onlyOwner {
-        tokenAllowed[token] = allowed;
-    }
-
-    function transferOwnership(address o) external onlyOwner {
-        owner = o;
-    }
-
-    function withdrawFees(address token) external nonReentrant {
-        uint256 amt = feesAccrued[token];
-        feesAccrued[token] = 0;
-        _transferOut(token, treasury, amt, true);
-    }
-
     // ================================================================ internal
 
     function _bounty(uint256 id) internal view returns (Bounty storage) {
@@ -492,45 +390,5 @@ contract BountyBoard {
             b.best = uint32(idx + 1);
         }
         emit NewLeader(bountyId, idx, s.gateCount);
-    }
-
-    function _rowMatches(bytes memory out, bytes memory expected, uint256 off, uint256 rowBytes, uint8 lastMask)
-        internal
-        pure
-        returns (bool)
-    {
-        for (uint256 i = 0; i < rowBytes; i++) {
-            uint8 o = i < out.length ? uint8(out[i]) : 0;
-            uint8 e = uint8(expected[off + i]);
-            if (i == rowBytes - 1) {
-                o &= lastMask;
-                e &= lastMask;
-            }
-            if (o != e) return false;
-        }
-        return true;
-    }
-
-    function _pullToken(address token, address from, uint256 amt) internal {
-        (bool ok, bytes memory ret) =
-            token.call(abi.encodeWithSelector(IERC20Min.transferFrom.selector, from, address(this), amt));
-        if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
-    }
-
-    /// @dev Push payment, crediting `claimable` if the transfer fails so settlement can never get stuck.
-    function _pay(address token, address to, uint256 amt) internal {
-        if (!_transferOut(token, to, amt, false)) claimable[to][token] += amt;
-    }
-
-    function _transferOut(address token, address to, uint256 amt, bool strict) internal returns (bool ok) {
-        if (amt == 0) return true;
-        if (token == address(0)) {
-            (ok,) = to.call{value: amt}("");
-        } else {
-            bytes memory ret;
-            (ok, ret) = token.call(abi.encodeWithSelector(IERC20Min.transfer.selector, to, amt));
-            ok = ok && (ret.length == 0 || abi.decode(ret, (bool)));
-        }
-        if (strict && !ok) revert TransferFailed();
     }
 }
