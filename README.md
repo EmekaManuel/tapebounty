@@ -129,7 +129,7 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 | `tapeout` | Every submission is a real, plain NAND circuit. Any processor running the reviewed TapeOut code is accepted |
 | `eval` | Decides every payout |
 | `circuitInfo`, `netlist`, `ownerOf`, `isCPU` | Size, memory, commitment, ownership and origin checks |
-| DeWEB | The app builds to static files with relative paths. Publishing is planned |
+| DeWEB | The app builds to static files with relative paths, so publishing stays an option. Hosted on Vercel instead, to cut cost |
 
 ---
 
@@ -374,8 +374,8 @@ See [SECURITY.md](SECURITY.md) for the review findings and the full list of acce
 
 ## Roadmap
 
-- [ ] Deploy to X Layer mainnet
-- [ ] Publish the app on DeWEB
+- [x] Deploy to X Layer mainnet
+- [ ] Publish the app on DeWEB (skipped for now, to cut cost)
 - [ ] Independent contract review
 - [ ] Larger circuits, using a reference circuit and fraud proofs
 - [ ] Circuits with memory, verified through `step()`
