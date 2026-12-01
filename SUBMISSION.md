@@ -19,7 +19,7 @@ Pay for every verified improvement to a TapeOut circuit on X Layer.
 
 ## Short description (elevator pitch)
 
-On TapeOut, logic lives on chain as NAND circuits, and smaller circuits cost less to build and run — but finding a smaller circuit is hard, and paying someone to search is risky: you either trust their word, run a winner-takes-all contest where almost-there attempts earn nothing, or publish your spec and get copied. TapeBounty fixes this by letting a poster lock a reward against a rule, and letting anyone — human or AI agent — submit a circuit that TapeOut's own `eval()` checks against every possible input. Payment happens automatically and only on a verified improvement. No judges, no oracle, no trust required.
+On TapeOut, logic lives on chain as NAND circuits, and smaller circuits cost less to build and run — but finding a smaller circuit is hard, and paying someone to search is risky: you either trust their word, run a winner-takes-all contest where almost-there attempts earn nothing, or publish your spec and get copied. TapeBounty fixes this by letting a poster lock a reward against a rule, and letting anyone — human or AI agent — submit a circuit that TapeOut's own `eval()` checks against every possible input. Payment happens automatically and only on a verified improvement. No judges, no oracle, no trust required. **Live today on X Layer mainnet** at tapebounty.vercel.app, with `BountyBoard` and `RecordRace` deployed and real rewards payable in OKB and BEM.
 
 ## The problem
 
