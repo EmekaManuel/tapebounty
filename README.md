@@ -166,6 +166,8 @@ A real run on the fork, shrinking a 4-bit adder for a 10 BEM reward (80 gates to
 | App | [Vercel](https://tapebounty.vercel.app) | **Live** |
 | App | DeWEB | Skipped (cost) |
 
+**[Browse the live bounty board →](https://tapebounty.vercel.app)** — 7 bounties posted and open as of December 2026, one of them ("Agent Intents: pick the winning bid") built with Agent Intents (X Layer / TapeOut), with their consent to be named.
+
 TapeBounty contracts on X Layer mainnet:
 
 | Contract | Address |
