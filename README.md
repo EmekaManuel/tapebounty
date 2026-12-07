@@ -45,7 +45,9 @@ trust.
 
 On December 7, 2026, a wallet that is **not ours** (`0xefC4…94DF`, Cada Caso's publisher wallet) posted a real bounty
 on our live `BountyBoard` — reward 0.0035 OKB, 64 input cases, current circuit at 48 gates, win condition "47 gates or
-fewer" — with no help from us beyond the contract being there to use.
+fewer" — with no help from us beyond the contract being there to use. Cada Caso is a real, separately-demoed project
+([its own demo video](https://x.com/CadaCasoxLayer/status/2122851374757032130)) that turns Nigerian legal rules into
+NAND circuits on X Layer; this bounty is it asking the open market to shrink one of its own circuits.
 [Read it back yourself](#dont-trust-our-site-read-it-back-from-the-chain), reproduced below.
 
 We also seeded 7 of our own bounties the same way: real transactions, each one readable on-chain, each one checkable
