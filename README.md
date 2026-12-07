@@ -1,6 +1,13 @@
 # TapeBounty
 
-**Pay for every verified improvement to a TapeOut circuit on X Layer — no judges, no trust, no copying.**
+**A bounty marketplace for TapeOut circuits on X Layer: post what you need, anyone competes to build it, and the
+chain itself pays out the instant a smaller, correct circuit is proven — no judges, no trust, no copying.**
+
+Think Superteam Earn for circuit design, but with the human judge removed from the loop entirely. A team posts a
+problem and locks a reward in escrow. Solvers — human or AI agent — build a circuit in private and submit it sealed.
+X Layer's own on-chain evaluator, `eval()`, checks every submission against **every possible input** the problem
+defines, and pays out automatically the moment one is both correct and smaller than what came before. Nobody decides
+who wins; the chain does.
 
 ## Status
 
