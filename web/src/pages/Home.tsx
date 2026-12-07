@@ -11,13 +11,17 @@ import { useT } from '../i18n/context'
 
 type Filter = 'open' | 'done' | 'all'
 
+// Bounties posted for/with a real partner project get top billing on the board.
+const PARTNER_TITLE_PREFIXES = ['Agent Intents:', 'Cada Caso:']
+const isPartnerBounty = (title: string) => PARTNER_TITLE_PREFIXES.some((p) => title.startsWith(p))
+
 export function Home() {
   const t = useT()
   const h = t.home
   const [bounties, setBounties] = useState<Bounty[]>()
   const [races, setRaces] = useState<Race[]>([])
   const [err, setErr] = useState<string>()
-  const [filter, setFilter] = useState<Filter>('open')
+  const [filter, setFilter] = useState<Filter>('all')
   const now = useNow(10_000)
 
   useEffect(() => {
@@ -33,7 +37,10 @@ export function Home() {
   const openRaces = races.filter((r) => !r.solved)
   const shownRaces = filter === 'all' ? races : races.filter((r) => r.solved === (filter === 'done'))
   const counts = { open: (bounties?.filter(isOpen).length ?? 0) + openRaces.length, done: (bounties?.filter((b) => !isOpen(b)).length ?? 0) + races.length - openRaces.length, all: (bounties?.length ?? 0) + races.length }
-  const shown = bounties?.filter((b) => (filter === 'all' ? true : filter === 'open' ? isOpen(b) : !isOpen(b)))
+  const shown = bounties
+    ?.filter((b) => (filter === 'all' ? true : filter === 'open' ? isOpen(b) : !isOpen(b)))
+    .slice()
+    .sort((a, b) => Number(isPartnerBounty(b.meta.title)) - Number(isPartnerBounty(a.meta.title)))
 
   return (
     <>
