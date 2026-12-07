@@ -4,9 +4,14 @@
 
 ## Status
 
-Live on **X Layer mainnet** (chain 196) with real contracts holding real OKB. Core verification (`eval()` against every
-input, on-chain) is live and unaudited — rewards are deliberately small while that's true. The demo video was filmed on
-a local fork before the mainnet deploy; its on-screen addresses and "pre-mainnet" framing predate what's live today.
+Live on **X Layer mainnet** (chain 196), not a testnet or a local demo. `BountyBoard` and `RecordRace` are deployed
+and hold real OKB in escrow right now, across 8 open bounties — 7 posted by us, one posted independently by a wallet
+that isn't ours. Core verification (`eval()` against every one of a circuit's possible inputs, fully on-chain) is live
+and working, but unaudited — only an in-house security review has happened so far (SECURITY.md), which is why rewards
+are deliberately small while that's true. Nothing here is simulated: every address, transaction and test count in this
+README was re-checked against the live chain or a fresh test run while writing it, not carried over from memory. The
+one thing that *is* behind: the demo video was filmed on a local fork before the mainnet deploy, so its on-screen
+addresses and "pre-mainnet" framing predate what's live today.
 
 | | |
 |---|---|
